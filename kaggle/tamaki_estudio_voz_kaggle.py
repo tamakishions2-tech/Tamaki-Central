@@ -1849,6 +1849,13 @@ def treino_iniciar(corpo: dict = Body({})):
     log(f"Treino começou ({CONF['epocas']} voltas, {contar()} frases) · " + ("vai virar uma voz nova" if nova else f"vai atualizar “{nome_voz(ativa)}”"))
     return {"ok": True}
 
+@app.post("/encerrar")
+def encerrar():   # desliga a sessão do Kaggle (salva tudo antes): o Claude usa para não gastar a cota de GPU
+    global FIM
+    FIM = time.time()
+    log("Pediram para encerrar: salvando e desligando…")
+    return {"ok": True}
+
 @app.post("/treino/parar")
 def treino_parar():
     motor("/parar_treino")
