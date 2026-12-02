@@ -252,6 +252,17 @@
     finally { if (f) { try { URL.revokeObjectURL(f.src); } catch (e) {} f.remove(); } }
     return out;
   }
+  /* ---------- pronúncia: a voz fala do jeito brasileiro, a legenda continua com o nome certo ----------
+     Padrão abaixo + localStorage "tamaki-pronuncia" ({"Weedle": "Uídou"}) + "pronuncia" do roteiro. */
+  const PRONUNCIA = {"Pokémon": "Pokêmon", "Pokemon": "Pokêmon", "Pokédex": "Pokedéx", "Bulbasaur": "Bulbassauro", "Ivysaur": "Ivissauro", "Venusaur": "Venussauro", "Charmander": "Charmânder", "Charizard": "Charizárd",
+    "Squirtle": "Squírtou", "Pikachu": "Pikatchú", "Caterpie": "Catérpi", "Metapod": "Métapódi", "Butterfree": "Bâterfri", "Weedle": "Uídou", "Kakuna": "Cacúna", "Beedrill": "Bídril",
+    "Pidgey": "Pídgi", "Pidgeotto": "Pidgeóto", "Rattata": "Ratáta", "Spearow": "Spírou", "Mankey": "Mênquei", "Primeape": "Práimeipi", "Geodude": "Djiodúdi", "Onix": "Ônix", "Zubat": "Zubát",
+    "Viridian": "Viridiã", "Pewter": "Piúter", "Pallet": "Pálet", "Brock": "Bróc", "Misty": "Místi", "Gary": "Géri", "FireRed": "Fáiar Réd", "Fire Red": "Fáiar Réd"};
+  function falado(t, extra) {
+    const D = Object.assign({}, PRONUNCIA, lerJ("tamaki-pronuncia", {}), extra || {}); let s = String(t || "");
+    for (const k of Object.keys(D).sort((a, b) => b.length - a.length)) s = s.replace(new RegExp("(^|[^\\p{L}])" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "giu"), (m, a) => a + D[k]);
+    return s;
+  }
   let rodando = false, rodandoDesde = 0;
   async function produzir(nota, aviso0) {
     const ETAPA = {"🔌": "voz", "🎙": "falas", "🎧": "efeitos", "✨": "motions", "👁": "previa", "🎭": "palco", "🎞": "editor", "✓": "pronto"};
@@ -267,14 +278,15 @@
       const st = await est("/status");
       if (!st.motor || st.motor.estado !== "pronto") return aviso("O motor de voz ainda está carregando no Kaggle. Tente de novo em alguns minutos.");
       const lista = (st.emocoes && st.emocoes.lista) || [], conf = st.conf || {}, semEmo = new Set();
-      const emoId = x => { if (!x) return ""; const e = lista.find(e => norm(e.id) === norm(x) || norm(e.nome) === norm(x)); if (!e || e.pronta === false) { semEmo.add(x); return ""; } return e.id; };
+      const emoId = x => { if (!x) return ""; const vs = [norm(x), norm(x).replace(/o$/, "a"), norm(x).replace(/a$/, "o")]; // surpreso (pose do Kaoro) = surpresa (emoção da voz)
+        const e = lista.find(e => vs.includes(norm(e.id)) || vs.includes(norm(e.nome))); if (!e || e.pronta === false) { semEmo.add(x); return ""; } return e.id; };
       const pasta = pastaDoVideo(nota.titulo, nota.id), ids = [];
       for (const [i, l] of linhas.entries()) {
         sinal("falas", "", {n: i, total: linhas.length});
         aviso(`🎙 Fala ${i + 1} de ${linhas.length}: ${l.texto.slice(0, 40)}${l.texto.length > 40 ? "…" : ""}`);
         // padrão "vivo" (menos robótico): mais emoção e variação, ritmo menos preso; o tom de cada fala manda quando existe
         const t = l.tom || {}, VIVO = {exaggeration: Math.max(conf.exaggeration ?? .5, .65), cfg_weight: Math.min(conf.cfg_weight ?? .5, .42), temperature: Math.max(conf.temperature ?? .8, .9)};
-        const r = await est("/falar", {resp: true, body: {texto: l.texto, emocao: emoId(l.emo), exaggeration: t.exaggeration ?? VIVO.exaggeration, cfg_weight: t.cfg_weight ?? VIVO.cfg_weight, temperature: t.temperature ?? VIVO.temperature}});
+        const r = await est("/falar", {resp: true, body: {texto: falado(l.texto, nota.pronuncia), emocao: emoId(l.emo), exaggeration: t.exaggeration ?? VIVO.exaggeration, cfg_weight: t.cfg_weight ?? VIVO.cfg_weight, temperature: t.temperature ?? VIVO.temperature}});
         const nome = `${nota.titulo || "Roteiro"} · ${String(i + 1).padStart(2, "0")}${l.emo ? " · " + l.emo.toLowerCase() : ""}`;
         let blobFala = await r.blob(); if (window.TamakiPolir) blobFala = await window.TamakiPolir(blobFala);   // som macio (sem o metálico)
         ids.push(await guardar(blobFala, {origem: "voz", nome, nomeManual: 1, texto: l.linha, pasta: pasta.id, roteiro: nota.id, ordem: i}));
@@ -288,9 +300,9 @@
       const pausas = linhas.map(l => (l.tom || {}).pausa ?? .3);
       let durTot = 0; for (const id of ids) { const it = await bib("readonly", s => s.get(id)); try { const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); durTot += (await c.decodeAudioData(await it.blob.arrayBuffer())).duration; } catch (e) { durTot += 4; } }
       sinal("palco", "🎭 Abrindo o Palco…");
-      const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
+      const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, ator: nota.ator || "", titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
       if (pr.erro) aviso(`⚠ Sem a cena do Palco (${pr.erro}). Monto só com o jogo.`);
-      const dados = {palco: pr.id || null, palcoDur: pr.dur || null, layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", sons, motions: mots, video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null};
+      const dados = {palco: pr.id || null, palcoDur: pr.dur || null, palcoVoz: !!(pr.id && pr.audio), layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", sons, motions: mots, video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null};
       const extra = semEmo.size ? ` · sem emoção treinada: ${[...semEmo].join(", ")}` : "";
       const resumo = `${ids.length} falas${mots.length ? ` + ${mots.length} motions` : ""}${sons.length ? ` + ${sons.length} sons` : ""}${dados.video ? " + gameplay" : " (sem gameplay na pasta)"}`;
       gravaJ("tamaki-producao-feito", Object.assign(lerJ("tamaki-producao-feito", {}), {[nota.id]: assinatura(nota)}));
@@ -345,16 +357,18 @@
     try { await document.fonts.load('12px "Press Start 2P"'); } catch (e) {}
     msg.textContent = `${blocos.length} falas · ${FIM.toFixed(1)} s · ${mots.length} motions · ${sons.length} sons${jogo ? "" : " · ⚠ sem o vídeo do jogo"}${palco ? "" : " · ⚠ sem a cena do Palco"}`;
     let tocando = false, t0 = 0, pos = 0, fontes = [], raf = 0;
-    const agora = () => tocando ? ac.currentTime - t0 : pos;
+    // com a voz dentro da gravação do Palco, o relógio é o próprio vídeo do Palco: boca e voz nunca se separam
+    const voz = !!(d.palcoVoz && palco); if (voz) palco.muted = false;
+    const agora = () => { if (!tocando) return pos; if (voz && !palco.ended && !palco.paused && palco.currentTime > 0) { t0 = ac.currentTime - palco.currentTime; return palco.currentTime; } return ac.currentTime - t0; };
     const sincVid = (v, alvo, toca) => { if (!v) return; alvo = Math.max(0, Math.min(alvo, (isFinite(v.duration) ? v.duration : 1e9) - .05));
-      if (Math.abs(v.currentTime - alvo) > .35) try { v.currentTime = alvo; } catch (e) {}
+      if (Math.abs(v.currentTime - alvo) > .5) try { v.currentTime = alvo; } catch (e) {}
       if (toca && v.paused) v.play().catch(() => {}); else if (!toca && !v.paused) v.pause(); };
     const linhas = (txt, max) => { const ls = []; let l = ""; for (const p of txt.split(" ")) { const n = l ? l + " " + p : p; if (g.measureText(n).width > max && l) { ls.push(l); l = p; } else l = n; } if (l) ls.push(l); return ls; };
     const contorno = (txt, x, y) => { g.strokeText(txt, x, y); g.fillText(txt, x, y); };
     function desenha() {
       const tt = agora(), b = blocos.find(x => tt < x.fim) || blocos[blocos.length - 1]; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.textAlign = "center";
       if (!b) return;
-      if (palco) { sincVid(palco, tt, tocando); const pw = palco.videoWidth, ph = palco.videoHeight;
+      if (palco) { if (!voz || !tocando) sincVid(palco, tt, tocando); const pw = palco.videoWidth, ph = palco.videoHeight;
         if (b.close) { const h0 = W * ph / pw, s = H / h0 * 1.15, w = W * s, h = h0 * s; g.drawImage(palco, (W - w) / 2, (H - h) / 2 + H * .07, w, h); }
         else { g.save(); g.beginPath(); g.rect(0, 0, W, 260); g.clip(); const w = Math.max(W, 260 * pw / ph), h = w * ph / pw; g.drawImage(palco, (W - w) / 2, (260 - h) / 2, w, h); g.restore(); } }
       const txt = String((d.legendas || [])[b.k] || "");
@@ -383,7 +397,8 @@
     async function tocar(de) { try { await ac.resume(); } catch (e) {} if (de >= FIM - .05) de = 0; t0 = ac.currentTime - de; tocando = true;
       const vai = (bf, ini, vol) => { if (ini + bf.duration <= de) return; const s = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = vol; s.buffer = bf; s.connect(gn); gn.connect(ac.destination);
         s.start(ac.currentTime + Math.max(0, ini - de), Math.max(0, de - ini)); fontes.push(s); };
-      for (const b of blocos) if (b.b) vai(b.b, b.ini, 1); for (const x of sons) vai(x.b, x.t, x.vol);
+      if (voz) { try { palco.currentTime = Math.min(de, (palco.duration || 1e9) - .05); } catch (e) {} palco.play().catch(() => {}); } else for (const b of blocos) if (b.b) vai(b.b, b.ini, 1);
+      for (const x of sons) vai(x.b, x.t, x.vol);
       cx.querySelector('[data-a="play"]').textContent = "⏸ Pausar"; }
     barra.oninput = () => { const v = barra.value / 1000 * FIM; if (tocando) { parar(v); tocar(v); } else pos = v; };
     cx.onclick = async e => { const a = e.target.closest("[data-a]"); if (!a) return;

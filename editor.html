@@ -2655,7 +2655,8 @@ async function montarLayoutPalco(d,falas,vm,pm){
   try{await document.fonts.load('26px "Press Start 2P"');await document.fonts.load('700 60px "Chakra Petch"');}catch(_){}
   const W=720,H=1280,t0=totalDur()>0?totalDur()+.5:0,blocos=[];let t=t0+.2;// um episódio depois do outro
   falas.forEach((x,ix)=>{const k=x.i??ix,dur=isFinite(x.m.dur)?x.m.dur:2,p=(d.pausasFinais||d.pausas||[])[k];
-    S.audios.push(newAudio(x.m,{start:t}));makePeaks(x.m,x.f);const pausa=p!=null&&isFinite(p)?+p:.3;
+    if(!(d.palcoVoz&&pm)){S.audios.push(newAudio(x.m,{start:t}));makePeaks(x.m,x.f);}// a voz já vem dentro da gravação do Palco
+    const pausa=p!=null&&isFinite(p)?+p:.3;
     blocos.push({ini:t,fala:dur,fim:t+dur+pausa,cena:(d.cenas||[])[k],close:!!(d.closes||[])[k]&&!!pm,k});t+=dur+pausa;});
   const fim=t+.4;if(blocos.length)blocos[blocos.length-1].fim=fim;if(blocos.length)blocos[0].ini0=t0;
   S.bg={type:'color',color:'#000000'};
@@ -2679,7 +2680,7 @@ async function montarLayoutPalco(d,falas,vm,pm){
     const Z=Object.assign({s:1.15,x:0,y:.07},d.closeAjuste||{}),sClose=H/hC*Z.s;
     let seg=null;const segs=[];blocos.forEach(b=>{const a=ini(b)-t0,e=b.fim-t0;if(seg&&seg.close===b.close)seg.e=e;else{seg={close:b.close,a,e};segs.push(seg);}});
     segs.forEach((g,gi)=>{const a=Math.min(g.a,max),e=Math.min(g.e,max);if(e-a<=.05)return;
-      const o=newVisual(pm,{start:t0+a,in:a,out:e,vol:0,fit:'contain',tf:g.close?{x:Z.x,y:Z.y,s:sClose,r:0}:{x:0,y:(LAY.palcoH/2-H/2)/H,s:alto?1:f,r:0}});
+      const o=newVisual(pm,{start:t0+a,in:a,out:e,vol:d.palcoVoz?1:0,fit:'contain',tf:g.close?{x:Z.x,y:Z.y,s:sClose,r:0}:{x:0,y:(LAY.palcoH/2-H/2)/H,s:alto?1:f,r:0}});
       if(!g.close&&alto)o.crop={l:0,t:(1-f)/2,r:0,b:(1-f)/2,rot:0,ratio:'free'};
       if(!g.close&&gi>0)o.anim=Object.assign(ANIM0(),{in:'zoomOut',inD:.3});
       if(g.close&&gi>0)o.anim=Object.assign(ANIM0(),{in:'zoomIn',inD:.3});

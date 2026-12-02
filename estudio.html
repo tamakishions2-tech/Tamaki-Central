@@ -413,7 +413,7 @@ async function desenharPrevia(id){
   $('#pvGerar').onclick=()=>gerarMotions(r);
   if($('#pvProd'))$('#pvProd').onclick=()=>{const P=R.producao;
     if(window.parent===window)return toast('Abra o Estúdio pela Central para produzir com a Tamaki');
-    const rot={titulo:P.titulo||R.projeto||'Roteiro',texto:P.texto,pasta:P.pasta||R.projeto||'',video:R.video,final:P.final||'',redes:P.redes||'',sons:P.sons||[],estetica:r.estetica||'',
+    const rot={titulo:P.titulo||R.projeto||'Roteiro',texto:P.texto,pasta:P.pasta||R.projeto||'',video:R.video,final:P.final||'',redes:P.redes||'',sons:P.sons||[],ator:P.ator||'',pronuncia:P.pronuncia||null,estetica:r.estetica||'',
       motions:(R.motions||[]).filter(m=>m&&(m.fala!=null||m.papel==='final'||m.papel==='titulo'))};
     pausar();window.parent.postMessage({central:'produzir',roteiro:rot},location.origin);toast('🎬 Mandei pra Central: no fim abre a 👁 prévia');};
   desenharMots(r);
