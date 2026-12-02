@@ -355,7 +355,7 @@
       const pausas = linhas.map(l => (l.tom || {}).pausa ?? .3);
       let durTot = 0; for (const id of ids) { const it = await bib("readonly", s => s.get(id)); try { const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); durTot += (await c.decodeAudioData(await it.blob.arrayBuffer())).duration; } catch (e) { durTot += 4; } }
       sinal("palco", "🎭 Abrindo o Palco…");
-      const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, ator: nota.ator || "", titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
+      const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, ator: nota.ator || "", lugar: nota.lugar || null, titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
       if (pr.erro) aviso(`⚠ Sem a cena do Palco (${pr.erro}). Monto só com o jogo.`);
       else if (nota.ator && pr.ator !== nota.ator) aviso(`⚠ O Palco gravou sem trocar para ${nota.ator}: a aba Palco deste aparelho está com um código antigo, sem a troca de ator. Na aba Palco: segure a aba › ↺ Voltar ao original, e produza de novo.`);
       // a voz limpa (não a regravada no Palco, que sai metálica) entra onde a boca mexe; o jogo sem as bordas pretas

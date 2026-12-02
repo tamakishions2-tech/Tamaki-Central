@@ -1513,7 +1513,8 @@ window.__tamakiGravar = async function (d, sinal) {
   // "ator": "Kaoro" → quem aparece no Palco durante a gravação (troca o ator das camadas visíveis e devolve no fim)
   if (d.ator) { const id = quemDe(d.ator); if (!id) throw new Error(`o ator “${d.ator}” não existe neste aparelho (abra a Central de novo para instalar os atores prontos)`);
     const vis = cfg.layers.filter(L => L.tipo == "atriz" && L.vis), alvo = vis.filter(L => (L.ator || "principal") == "principal");
-    for (const L of (alvo.length ? alvo : vis.slice(0, 1))) { trocados.push([L, L.ator]); L.ator = id; }
+    for (const L of (alvo.length ? alvo : vis.slice(0, 1))) { trocados.push([L, L.ator, {x: L.x, y: L.y, w: L.w}]); L.ator = id;
+      if (d.lugar) for (const k of ["x", "y", "w"]) if (isFinite(+d.lugar[k])) L[k] = +d.lugar[k]; } // "lugar": onde esse ator senta no cenário (% da tela)
     if (!trocados.length) throw new Error("o Palco não tem nenhuma camada de ator visível");
     ATRIZ.dados(id); for (let i = 0; i < 40 && !ATRIZ.dados(id).pronto; i++) await espera(150); await espera(300); }
   try { parar(); } catch (e) {}
@@ -1542,7 +1543,7 @@ window.__tamakiGravar = async function (d, sinal) {
     await tx("readwrite", s => s.put(it));
     try { const b = new BroadcastChannel("tamaki-biblioteca"); b.postMessage({novo: it.id}); b.close(); } catch (e) {}
     return {id: it.id, dur, w: cv.width, h: cv.height, audio: st.getAudioTracks().length > 0, ator: d.ator ? (trocados.length ? d.ator : "") : ""};
-  } finally { for (const [L, a] of trocados) L.ator = a; rec = null; cfg.bal.on = antes.bal; cfg.guides = antes.guias; FALA.quem = null; FALA.emo = null; }
+  } finally { for (const [L, a, g] of trocados) { L.ator = a; Object.assign(L, g); } rec = null; cfg.bal.on = antes.bal; cfg.guides = antes.guias; FALA.quem = null; FALA.emo = null; }
 };
 })();
 </script>

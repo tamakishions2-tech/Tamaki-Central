@@ -966,7 +966,7 @@ async function lerZipCentral(f){ const u8 = new Uint8Array(await f.arrayBuffer()
   return out; }
 function roteiroDaResposta(R){ if (!R) return null;
   if (R.tamaki == "resposta-claude" && R.producao && R.producao.texto) { const P = R.producao;
-    return {titulo: P.titulo || R.projeto || "Roteiro", texto: P.texto, pasta: P.pasta || R.projeto || "", video: R.video, final: P.final || "", redes: P.redes || "", sons: P.sons || [], ator: P.ator || "", pronuncia: P.pronuncia || null,
+    return {titulo: P.titulo || R.projeto || "Roteiro", texto: P.texto, pasta: P.pasta || R.projeto || "", video: R.video, final: P.final || "", redes: P.redes || "", sons: P.sons || [], ator: P.ator || "", lugar: P.lugar || null, pronuncia: P.pronuncia || null,
       motions: (R.motions || []).filter(m => m && (m.fala != null || m.papel == "final" || m.papel == "titulo")), estetica: lerJ("tamaki-estetica-ultima", "padrao")}; }
   if (R.texto && R.titulo) return R; return null; }
 $("#prodZip").onclick = () => $("#prodArq").click();
@@ -1013,9 +1013,9 @@ window.TamakiPalcoGravar = async dados => {
   prodSinal({etapa: "info", texto: `Abrindo a aba ${ABAS[k].n}…` + ((await cGet("o-" + k)) ? " (com código guardado no aparelho)" : "")});
   // a aba Palco com código guardado no aparelho e sem o gravador: troca pela versão do GitHub (mesma cena, mesmos PNGs: os dados ficam no aparelho)
   const a = ABAS[k], guardado = a.extra ? (a.extra.tipo == "html" ? await cGet("x-" + a.extra.id) : null) : await cGet("o-" + k);
-  if (guardado && (!guardado.includes("__tamakiGravar") || !guardado.includes("__ninguem"))) { // __ninguem = versão que entende [Kaoro_feliz]: no roteiro
+  if (guardado && (!guardado.includes("__tamakiGravar") || !guardado.includes("__ninguem") || !guardado.includes("trocados"))) { // __ninguem = entende [Kaoro_feliz]:; trocados = troca o ator (producao.ator, ex.: Kaoro) e grava a voz junto
     let novo = null; try { const r = await fetch("palco.html?v=" + Date.now(), {cache: "no-store"}); if (r.ok) novo = await r.text(); } catch (e) {}
-    if (novo && novo.includes("__tamakiGravar") && confirm(`Atualizar a aba ${a.n} para a versão nova do gravador (narradora + atores: [Kaoro_feliz]: no roteiro)?\n\nA cena, os PNGs e as configurações continuam. A versão antiga fica guardada no ↺ Desfazer.`)) {
+    if (novo && novo.includes("__tamakiGravar") && confirm(`Atualizar a aba ${a.n} para a versão nova do gravador?\n\nSem ela o Palco não troca o ator (ex.: Kaoro no lugar da Tamaki) e a voz pode sair fora do tempo.\n\nA cena, os PNGs e as configurações continuam. A versão antiga fica guardada no ↺ Desfazer.`)) {
       if (a.extra) { await cPut("x-" + a.extra.id + "-antes", guardado); await cPut("x-" + a.extra.id, novo); } else { await cPut("o-" + k + "-antes", guardado); await cPut("o-" + k, novo); }
       esqueceFrame(k); prodSinal({etapa: "info", texto: `Aba ${a.n} atualizada com o gravador.`});
     }
@@ -1042,7 +1042,7 @@ async function produzirRoteiro(r, jaConfirmou){
   prodSinal({etapa: "inicio"}); prodSinal({etapa: "recebido", texto: `📥 Roteiro “${r.titulo}” recebido · ${String(r.texto).split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).length} falas`});
   if (await cGet("o-escrita")) prodSinal({etapa: "info", texto: "⚠ A aba Escrita está usando um código guardado só neste aparelho. Se nada acontecer: segure a aba Escrita › ↺ Voltar ao original."});
   // guarda o roteiro na Escrita (sem esperar por ela) e a própria Central produz
-  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || "", previa: r.previa !== false, ator: r.ator || "", pronuncia: r.pronuncia || null, motions: Array.isArray(r.motions) ? r.motions : [], sons: Array.isArray(r.sons) ? r.sons : [], estetica: r.estetica || ""};
+  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || "", previa: r.previa !== false, ator: r.ator || "", lugar: r.lugar || null, pronuncia: r.pronuncia || null, motions: Array.isArray(r.motions) ? r.motions : [], sons: Array.isArray(r.sons) ? r.sons : [], estetica: r.estetica || ""};
   if (frames.escrita) { try { frames.escrita.contentWindow.postMessage({roteiroNovo: r, soSalvar: true}, location.origin); } catch (e) {} }
   else { try { const D = lerJ("kurogane:data", {}); D.notas = D.notas || []; if (!D.notas.some(n => n.pasta == "roteiros" && n.titulo == nota.titulo && n.html == html)) { D.notas.push({id: nota.id, titulo: nota.titulo, html, pasta: "roteiros", criado: Date.now(), editado: Date.now()}); gravaJ("kurogane:data", D); } } catch (e) {} }
   if (!window.TamakiProducao) return prodSinal({etapa: "erro", texto: "⚠ A linha de produção (producao.js) não carregou. Toque no ⟳ do navegador e tente de novo."});
