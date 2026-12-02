@@ -88,12 +88,14 @@ def gravar_cfg():
 
 # ---------- 3. nuvem (Hugging Face), opcional ----------
 HF_TOKEN, hf, HF_USUARIO = None, None, None
+SEGREDO_ERRO = ""
 try:
     from kaggle_secrets import UserSecretsClient
     HF_TOKEN = UserSecretsClient().get_secret("HF_TOKEN")
-except Exception:
+except Exception as e:
+    SEGREDO_ERRO = f"{type(e).__name__}: {e}"[:200]   # aparece no /status: ajuda a saber por que o segredo não veio
     HF_TOKEN = os.environ.get("HF_TOKEN")
-NUVEM = {"estado": "desligada (sem HF_TOKEN)"}
+NUVEM = {"estado": "desligada (sem HF_TOKEN)" + (f" · {SEGREDO_ERRO}" if SEGREDO_ERRO and not HF_TOKEN else "")}
 LOCK_NUVEM = threading.Lock()
 if HF_TOKEN:
     try:
