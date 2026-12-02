@@ -36,7 +36,7 @@ window.__tamakiGravar = async function (d, sinal) {
       try { if (typeof FALA !== "undefined") { FALA.quem = null; FALA.emo = null; } } catch (e) {}
       await espera(((d.pausas || [])[i] ?? .3) * 1000);
     }
-    await espera(400); r.stop(); await fim; cap = "";
+    await espera(900); r.stop(); await fim; cap = ""; // folga: o som da gravação termina um pouco depois da imagem
     const dur = (performance.now() - t0) / 1000, mime = (tipo || "video/webm").split(";")[0], blob = new Blob(pts, {type: mime});
     if (blob.size < 2000) throw new Error("a gravação da cena saiu vazia");
     const it = {id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), origem: "palco", tipo: "video", nome: "Palco · " + (d.titulo || "Roteiro"), nomeManual: 1, pasta: d.pasta || null, texto: "", mime, tamanho: blob.size, criado: Date.now(), dur, blob};

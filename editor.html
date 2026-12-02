@@ -2604,7 +2604,7 @@ async function montarRoteiro(d){
     const fim=t+.4;if(blocos.length)blocos[blocos.length-1].fim=fim;
     const emo=k=>String(((d.emos||[])[k])||'').toLowerCase(),forte=k=>((d.tons||[])[k]||{}).exaggeration>=.8;
     if(vm&&vm.type==='video'&&isFinite(vm.dur)&&vm.dur>.2){
-      const [w,h]=srcSize(vm),xr=w===1152&&h===720,crop=xr?{l:.215,t:.1,r:.045,b:.1,rot:0,ratio:'free'}:{l:0,t:0,r:0,b:0,rot:0,ratio:'free'};
+      const [w,h]=srcSize(vm),xr=w===1152&&h===720,crop=d.jogoCrop?Object.assign({rot:0,ratio:'free'},d.jogoCrop):xr?{l:.215,t:.1,r:.045,b:.1,rot:0,ratio:'free'}:{l:0,t:0,r:0,b:0,rot:0,ratio:'free'};
       S.bg={type:'blur'};
       let cur=0,z=0;
       blocos.forEach((b,bi)=>{if(b.cena!=null&&isFinite(b.cena))cur=Math.min(Math.max(0,+b.cena),vm.dur-.3);
@@ -2639,32 +2639,42 @@ async function extrasRoteiro(d,blocos,emCima){
     S.audios.push(newAudio(m,{start:ini(b)+Math.max(0,+x.atraso||0),vol:x.vol!=null?+x.vol:.7}));makePeaks(m,f);ns++;}catch(_){}}
   for(const x of d.motions||[]){try{const b=porK.get(x.k);if(!b)continue;const r=await TamakiBib.ler(x.bib);if(!r||!r.blob)continue;
     const f=new File([r.blob],(r.nome||'motion')+'.webm',{type:r.mime||'video/webm'}),m=await loadMedia(f);
-    const tela=x.tela||b.close||!emCima,y=tela?0:(1280-LAY.jogoH/2-640)/1280;
+    const tela=x.tela||b.close||!emCima,L=LAYV||{jogoY:800,jogoH:480},y=tela?0:(L.jogoY+L.jogoH/2-640)/1280;
     const o=newVisual(m,{start:ini(b)+Math.max(0,+x.atraso||0),vol:0,fit:'contain',tf:{x:0,y,s:1,r:0},...(r.fundo==='preto'?{blend:'screen'}:{chroma:{on:true,color:'#00B140',tol:.4}})});
     S.ovs.push(o);if(m.type==='video')makeThumbs(m);nm++;}catch(_){}}
   return {ns,nm,titulo:(d.motions||[]).some(x=>x.papel==='titulo'),final:(d.motions||[]).some(x=>x.papel==='final')};
 }
 /* layout do Tama (9:16): Palco em cima · caixa de diálogo estilo jogo no meio · tela do jogo inteira embaixo.
    Som: só a voz da Tamaki (o áudio da gravação do jogo é o vídeo que ele assiste de fundo, vai mudo). */
-const LAY={palcoH:520,caixaY:530,caixaH:250,jogoH:480};
+const LAY={palcoH:520,caixaY:530,caixaH:250,jogoH:480};let LAYV=null;// LAYV: as medidas da última montagem
 function caixaDialogo(w,h){return new Promise(ok=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
   g.fillStyle='#000';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=4;g.strokeRect(14,14,w-28,h-28);g.lineWidth=2;g.strokeRect(22,22,w-44,h-44);
   c.toBlob(b=>ok(new File([b],'caixa-dialogo.png',{type:'image/png'})),'image/png');});}
 async function montarLayoutPalco(d,falas,vm,pm){
   commit();if(S.ratio!=='9:16'){try{applyRatio('9:16');}catch(_){}}
   try{await document.fonts.load('26px "Press Start 2P"');await document.fonts.load('700 60px "Chakra Petch"');}catch(_){}
-  const W=720,H=1280,t0=totalDur()>0?totalDur()+.5:0,blocos=[];let t=t0+.2;// um episódio depois do outro
+  const W=720,H=1280,t0=totalDur()>0?totalDur()+.5:0,blocos=[],TP=Array.isArray(d.palcoTempos)&&pm?d.palcoTempos:null;let t=t0+.2;// um episódio depois do outro
+  // com palcoTempos (onde cada fala aparece na gravação do Palco), a fala limpa entra exatamente onde a boca mexe
   falas.forEach((x,ix)=>{const k=x.i??ix,dur=isFinite(x.m.dur)?x.m.dur:2,p=(d.pausasFinais||d.pausas||[])[k];
-    if(!(d.palcoVoz&&pm)){S.audios.push(newAudio(x.m,{start:t}));makePeaks(x.m,x.f);}// a voz já vem dentro da gravação do Palco
+    if(TP&&isFinite(TP[k]))t=Math.max(t,t0+TP[k]);
+    if(!(d.palcoVoz&&pm)){S.audios.push(newAudio(x.m,{start:t}));makePeaks(x.m,x.f);}// palcoVoz: a voz já vem dentro da gravação do Palco
     const pausa=p!=null&&isFinite(p)?+p:.3;
     blocos.push({ini:t,fala:dur,fim:t+dur+pausa,cena:(d.cenas||[])[k],close:!!(d.closes||[])[k]&&!!pm,k});t+=dur+pausa;});
+  for(let i=0;i<blocos.length-1;i++)blocos[i].fim=blocos[i+1].ini;
   const fim=t+.4;if(blocos.length)blocos[blocos.length-1].fim=fim;if(blocos.length)blocos[0].ini0=t0;
   S.bg={type:'color',color:'#000000'};
   const ini=b=>b.ini0??b.ini;
+  // medidas: o Palco inteiro em cima (sem cortar os lados), o jogo inteiro embaixo, a caixa de fala no meio
+  const [pw,ph]=pm?srcSize(pm):[1280,720],palcoH=Math.min(560,Math.round(W*(ph||720)/(pw||1280)));
+  let crop={l:0,t:0,r:0,b:0,rot:0,ratio:'free'},jogoH=0;
+  if(vm&&vm.type==='video'){const [w,h]=srcSize(vm),c=d.jogoCrop||(w===1152&&h===720&&!d.jogoCrop?{l:.215,t:.1,r:.045,b:.1}:{l:0,t:0,r:0,b:0});
+    crop={l:+c.l||0,t:+c.t||0,r:+c.r||0,b:+c.b||0,rot:0,ratio:'free'};jogoH=Math.round(W*h*(1-crop.t-crop.b)/(w*(1-crop.l-crop.r)));}
+  jogoH=Math.min(jogoH||480,H-palcoH-200);
+  const caixaH=Math.max(170,Math.min(300,H-palcoH-jogoH-30)),sobra=H-palcoH-jogoH-caixaH,caixaY=palcoH+Math.round(sobra/2),jogoY=H-jogoH;
+  LAYV={palcoH,caixaY,caixaH,jogoY,jogoH};
   // embaixo: o jogo inteiro, sem zoom e sem som (atrás do close ele fica coberto)
   if(vm&&vm.type==='video'&&isFinite(vm.dur)&&vm.dur>.2){
-    const [w,h]=srcSize(vm),xr=w===1152&&h===720,crop=xr?{l:.215,t:.1,r:.045,b:.1,rot:0,ratio:'free'}:{l:0,t:0,r:0,b:0,rot:0,ratio:'free'};
-    const cw=w*(1-crop.l-crop.r),ch=h*(1-crop.t-crop.b),hJ=W*ch/cw,s=Math.min(1,LAY.jogoH/hJ),y=(H-LAY.jogoH/2-H/2)/H;
+    const [w,h]=srcSize(vm),cw=w*(1-crop.l-crop.r),ch=h*(1-crop.t-crop.b),hJ=W*ch/cw,s=Math.min(1,jogoH/hJ),y=(jogoY+jogoH/2-H/2)/H;
     // o jogo entra como camada (não manda no relógio: quem manda é a voz) e cada cena tem a sua cópia do vídeo
     // já parada no ponto certo, para não precisar procurar o trecho na hora que entra (era isso que travava)
     let cur=0,mm=vm;
@@ -2672,23 +2682,24 @@ async function montarLayoutPalco(d,falas,vm,pm){
       if(b.cena!=null&&isFinite(b.cena)){const c=Math.min(Math.max(0,+b.cena),vm.dur-.3);if(Math.abs(c-cur)>.5||bi>0){if(bi>0)mm=await cloneMedia(vm);cur=c;try{mm.el.currentTime=c;}catch(_){}}}
       let len=b.fim-ini(b);const volta=bi>0&&blocos[bi-1].close&&!b.close;// saindo do close: um flash
       const l=Math.min(len,vm.dur-cur);if(l<=.05)continue;
-      S.ovs.push(newVisual(mm,{start:ini(b),in:cur,out:cur+l,vol:0,fit:'contain',crop,fx:volta?'flash':'none',tf:{x:0,y,s,r:0}}));cur+=l;}
+      if(b.close){cur+=l;continue;}// no close só a Tamaki aparece
+      S.ovs.push(newVisual(mm,{start:ini(b),in:cur,out:cur+l,vol:0,fit:'contain',crop:Object.assign({},crop),fx:volta?'flash':'none',tf:{x:0,y,s,r:0}}));cur+=l;}
     makeThumbs(vm);
   }
-  // Palco: em cima no formato padrão; nas falas [close] ele ocupa a tela toda, perto do rosto da Tamaki
-  if(pm){const [pw,ph]=srcSize(pm),hC=W*(ph||720)/(pw||1280),alto=hC>LAY.palcoH,f=LAY.palcoH/hC,max=Math.min(pm.dur||1e9,d.palcoDur||1e9);
-    const Z=Object.assign({s:1.15,x:0,y:.07},d.closeAjuste||{}),sClose=H/hC*Z.s;
+  // Palco: em cima, inteiro na largura; nas falas [close] ele cresce (2×) e mostra a Tamaki de perto
+  if(pm){const hC=W*(ph||720)/(pw||1280),max=Math.min(pm.dur||1e9,d.palcoDur||1e9);
+    const Z=Object.assign({s:2,x:0,y:.07},d.closeAjuste||{}),sClose=Z.s*(hC<palcoH?palcoH/hC:1),topoClose=H*Z.y;
+    const yClose=(topoClose+hC*sClose/2-H/2)/H;
     let seg=null;const segs=[];blocos.forEach(b=>{const a=ini(b)-t0,e=b.fim-t0;if(seg&&seg.close===b.close)seg.e=e;else{seg={close:b.close,a,e};segs.push(seg);}});
     segs.forEach((g,gi)=>{const a=Math.min(g.a,max),e=Math.min(g.e,max);if(e-a<=.05)return;
-      const o=newVisual(pm,{start:t0+a,in:a,out:e,vol:d.palcoVoz?1:0,fit:'contain',tf:g.close?{x:Z.x,y:Z.y,s:sClose,r:0}:{x:0,y:(LAY.palcoH/2-H/2)/H,s:alto?1:f,r:0}});
-      if(!g.close&&alto)o.crop={l:0,t:(1-f)/2,r:0,b:(1-f)/2,rot:0,ratio:'free'};
+      const o=newVisual(pm,{start:t0+a,in:a,out:e,vol:d.palcoVoz?1:0,fit:'contain',tf:g.close?{x:Z.x,y:yClose,s:sClose,r:0}:{x:0,y:(palcoH/2-H/2)/H,s:palcoH/hC>1?palcoH/hC:1,r:0}});
       if(!g.close&&gi>0)o.anim=Object.assign(ANIM0(),{in:'zoomOut',inD:.3});
       if(g.close&&gi>0)o.anim=Object.assign(ANIM0(),{in:'zoomIn',inD:.3});
       S.ovs.push(o);});
     makeThumbs(pm);}
   // caixa de diálogo só nas partes do formato padrão
-  const yT=(LAY.caixaY+LAY.caixaH/2-H/2)/H;
-  try{const cf=await caixaDialogo(W,LAY.caixaH);let seg=null;const segs=[];
+  const yT=(caixaY+caixaH/2-H/2)/H;
+  try{const cf=await caixaDialogo(W,caixaH);let seg=null;const segs=[];
     blocos.forEach(b=>{if(b.close){seg=null;return;}if(seg)seg.e=b.fim;else{seg={a:ini(b),e:b.fim};segs.push(seg);}});
     for(const g of segs){const cm=await loadMedia(cf,'image');S.ovs.push(newVisual(cm,{start:g.a,in:0,out:g.e-g.a,fit:'contain',tf:{x:0,y:yT,s:1,r:0}}));}}catch(_){}
   blocos.forEach((b,bi)=>{const txt=String(((d.legendas||[])[b.k])||'').trim();if(!txt)return;
@@ -2699,7 +2710,7 @@ async function montarLayoutPalco(d,falas,vm,pm){
     }else S.texts.push(newText({start:b.ini,dur:Math.max(.6,b.fim-b.ini),text:txt,font:'Press Start 2P',size:25,color:'#FFFFFF',stroke:0,bold:false,ls:0,y:yT,anim:{in:'type',inD:Math.max(.4,b.fala*.85),out:'none',outD:.1,combo:'none'}}));});
   const ex=await extrasRoteiro(d,blocos,true);
   const b0=blocos[0]||{fim:t0+3},bN=blocos[blocos.length-1];
-  if(d.titulo&&!ex.titulo)S.texts.push(newText({start:t0,dur:Math.min(3,b0.fim-t0),text:d.titulo,size:46,stroke:7,bg:b0.close,bgColor:'#151515',y:b0.close?-.36:(LAY.palcoH-40-H/2)/H,anim:{in:'slideD',inD:.3,out:'fade',outD:.3,combo:'none'}}));
+  if(d.titulo&&!ex.titulo)S.texts.push(newText({start:t0,dur:Math.min(3,b0.fim-t0),text:d.titulo,size:46,stroke:7,bg:b0.close,bgColor:'#151515',y:b0.close?-.36:(palcoH-40-H/2)/H,anim:{in:'slideD',inD:.3,out:'fade',outD:.3,combo:'none'}}));
   // finalização: chamada pra seguir/ver mais, por cima do último trecho
   if(bN&&(d.final||d.redes)){const a=bN.close?bN.ini:Math.max(bN.ini,fim-3);
     if(d.final&&!ex.final)S.texts.push(newText({start:a,dur:fim-a,text:d.final,size:50,stroke:7,color:'#FFFFFF',bg:true,bgColor:'#151515',y:-.36,anim:{in:'bounce',inD:.4,out:'none',outD:.2,combo:'none'}}));
