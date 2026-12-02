@@ -430,14 +430,14 @@ class H(BaseHTTPRequestHandler):
             self.responder({"erro": f"{type(e).__name__}: {e}", "detalhe": traceback.format_exc()[-2500:]}, 500)
 
 threading.Thread(target=carregar, daemon=True).start()
-ThreadingHTTPServer(("127.0.0.1", 8100), H).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8100), H).serve_forever()
 '''
 
 VENV = "/tmp/chatterbox_env"
 W = {"estado": "esperando", "msg": "", "info": {}}
 
 def motor(rota, dados=None, timeout=300):
-    req = urllib.request.Request("http://127.0.0.1:8100" + rota, data=json.dumps(dados or {}).encode(),
+    req = urllib.request.Request(f"http://127.0.0.1:{W.get('porta', 8100)}" + rota, data=json.dumps(dados or {}).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
     try:
         r = urllib.request.urlopen(req, timeout=timeout)
@@ -530,11 +530,14 @@ def fechar_motor_velho():
             subprocess.run(cmd, capture_output=True, timeout=10)
         except Exception:
             pass
-    for _ in range(20):
-        if porta_livre(): return
+    for _ in range(6):
+        if porta_livre(): return 8100
         time.sleep(0.5)
-    raise RuntimeError("a porta 8100 continua ocupada por um motor antigo. No Kaggle: Run → Restart & clear cell outputs, "
-                       "depois rode a célula de novo.")
+    # algum motor antigo segurou a 8100 (célula rodada de novo, ou código velho em outra célula): usa outra porta livre
+    import socket
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); porta = s.getsockname()[1]; s.close()
+    log(f"A porta 8100 está presa por um motor antigo: o motor novo vai usar a porta {porta}.")
+    return porta
 
 def preparar_motor():
     try:
@@ -567,8 +570,8 @@ def preparar_motor():
         if not teste.stdout.startswith("True"):
             raise RuntimeError("o motor não enxerga a GPU, mas o notebook enxerga.\n"
                                f"Pastas do driver achadas: {pastas or 'nenhuma'}\n{teste.stdout}\n{teste.stderr[-1500:]}")
-        fechar_motor_velho()
-        W["proc"] = subprocess.Popen([py, "/tmp/cb_worker.py", MODELO], stdout=open("/tmp/cb_worker.log", "w"),
+        W["porta"] = fechar_motor_velho()
+        W["proc"] = subprocess.Popen([py, "/tmp/cb_worker.py", MODELO, str(W["porta"])], stdout=open("/tmp/cb_worker.log", "w"),
                                      stderr=subprocess.STDOUT, env=amb)
         while True:
             time.sleep(3)
