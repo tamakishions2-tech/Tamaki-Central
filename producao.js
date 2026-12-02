@@ -357,6 +357,7 @@
       sinal("palco", "🎭 Abrindo o Palco…");
       const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, ator: nota.ator || "", titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
       if (pr.erro) aviso(`⚠ Sem a cena do Palco (${pr.erro}). Monto só com o jogo.`);
+      else if (nota.ator && pr.ator !== nota.ator) aviso(`⚠ O Palco gravou sem trocar para ${nota.ator}: a aba Palco deste aparelho está com um código antigo, sem a troca de ator. Na aba Palco: segure a aba › ↺ Voltar ao original, e produza de novo.`);
       // a voz limpa (não a regravada no Palco, que sai metálica) entra onde a boca mexe; o jogo sem as bordas pretas
       aviso("⏱ Acertando o tempo das falas com o Palco…");
       const palcoTempos = pr.id && pr.audio ? await temposNoPalco(pr.id, ids, pausas) : null;

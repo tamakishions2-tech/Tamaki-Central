@@ -1541,7 +1541,7 @@ window.__tamakiGravar = async function (d, sinal) {
     const it = {id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), origem: "palco", tipo: "video", nome: "Palco · " + (d.titulo || "Roteiro"), nomeManual: 1, pasta: d.pasta || null, texto: "", mime, tamanho: blob.size, criado: Date.now(), dur, blob};
     await tx("readwrite", s => s.put(it));
     try { const b = new BroadcastChannel("tamaki-biblioteca"); b.postMessage({novo: it.id}); b.close(); } catch (e) {}
-    return {id: it.id, dur, w: cv.width, h: cv.height, audio: st.getAudioTracks().length > 0};
+    return {id: it.id, dur, w: cv.width, h: cv.height, audio: st.getAudioTracks().length > 0, ator: d.ator ? (trocados.length ? d.ator : "") : ""};
   } finally { for (const [L, a] of trocados) L.ator = a; rec = null; cfg.bal.on = antes.bal; cfg.guides = antes.guias; FALA.quem = null; FALA.emo = null; }
 };
 })();
