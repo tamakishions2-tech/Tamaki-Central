@@ -497,6 +497,33 @@ def ambiente_gpu():
     amb["LD_LIBRARY_PATH"] = ":".join(pastas + [amb.get("LD_LIBRARY_PATH", "")]).strip(":")
     return amb, pastas
 
+def porta_livre(porta=8100):
+    import socket
+    s = socket.socket()
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", porta)); return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+def fechar_motor_velho():
+    # Rodar a célula de novo sem reiniciar deixa o motor anterior vivo na porta 8100.
+    p = W.get("proc")
+    if p is not None and p.poll() is None:
+        p.kill()
+    for cmd in (["pkill", "-9", "-f", "cb_worker.py"], ["fuser", "-k", "-9", "8100/tcp"]):
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=10)
+        except Exception:
+            pass
+    for _ in range(20):
+        if porta_livre(): return
+        time.sleep(0.5)
+    raise RuntimeError("a porta 8100 continua ocupada por um motor antigo. No Kaggle: Run → Restart & clear cell outputs, "
+                       "depois rode a célula de novo.")
+
 def preparar_motor():
     try:
         if not torch.cuda.is_available():
@@ -528,6 +555,7 @@ def preparar_motor():
         if not teste.stdout.startswith("True"):
             raise RuntimeError("o motor não enxerga a GPU, mas o notebook enxerga.\n"
                                f"Pastas do driver achadas: {pastas or 'nenhuma'}\n{teste.stdout}\n{teste.stderr[-1500:]}")
+        fechar_motor_velho()
         W["proc"] = subprocess.Popen([py, "/tmp/cb_worker.py", MODELO], stdout=open("/tmp/cb_worker.log", "w"),
                                      stderr=subprocess.STDOUT, env=amb)
         while True:
@@ -1797,7 +1825,15 @@ def erros_limpar():
     return {"ok": True}
 
 PORTA = 8000
-threading.Thread(target=uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=PORTA, log_level="warning")).run, daemon=True).start()
+_velho = getattr(sys, "_tamaki_voz_srv", None)   # célula rodada de novo sem reiniciar: desliga o servidor anterior
+if _velho is not None:
+    _velho.should_exit = True
+    for _ in range(40):
+        if porta_livre(PORTA): break
+        time.sleep(0.5)
+_srv = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=PORTA, log_level="warning"))
+sys._tamaki_voz_srv = _srv
+threading.Thread(target=_srv.run, daemon=True).start()
 log(f"Servidor ligado na porta {PORTA}")
 
 # ---------- 10. link público (Cloudflare) e aviso ao HTML (ntfy) ----------

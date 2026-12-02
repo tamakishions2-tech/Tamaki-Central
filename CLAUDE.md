@@ -98,6 +98,7 @@ Tom das séries de gameplay: **diário em call com os amigos** — a Tamaki cont
 
 ## Voz da Tamaki: naturalidade
 - O código do Kaggle fica em `kaggle/tamaki_estudio_voz_kaggle.py` (versão 6). A célula do Kaggle é só `kaggle/celula.py` (define CODIGO e baixa o .py do GitHub a cada execução): para atualizar o Kaggle, basta commitar o .py e pedir pro Tama rodar de novo (Save & Run All). Nunca ponha o CODIGO no repositório (é público).
+- Rodar a célula de novo sem reiniciar o notebook deixava o motor antigo preso na porta 8100 ("Address already in use"): agora `fechar_motor_velho()` o derruba antes, e o servidor da porta 8000 anterior é desligado (`sys._tamaki_voz_srv`).
 - O treino só ajusta o T3 do Chatterbox (texto → códigos de fala); o timbre vem da referência (conds). Por isso treinar com fala de outras pessoas muda o ritmo, não o timbre.
 - Não treinar a voz com frases faladas por ela mesma (Treinar › Gerar frases): é cópia de cópia e deixa a voz metálica.
 - Estúdio de voz › Treinar › 🗣️ Baixar conversas reais: `/dataset/coraa` baixa a parte dev do CORAA v1.1 (gabrielrstan/CORAA-v1.1, 1,3 GB), pega só falas espontâneas sem ruído/hesitação, de preferência de SP, e põe como frases de treino. Depois: treinar como voz nova com "Começar do português original" (`do_zero`). O Tama liberou o uso.
