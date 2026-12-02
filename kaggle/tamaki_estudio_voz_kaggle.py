@@ -1854,6 +1854,10 @@ def abrir_tunel():
             os.chmod(cf, 0o755)
         if T["proc"] and T["proc"].poll() is None:
             T["proc"].kill()
+        try:   # túnel de uma execução anterior da célula (o T dela se perdeu) ainda vivo
+            subprocess.run(["pkill", "-9", "-f", "cloudflared tunnel"], capture_output=True, timeout=10)
+        except Exception:
+            pass
         registro = "/tmp/cloudflared.log"
         T["proc"] = subprocess.Popen([cf, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{PORTA}"],
                                      stdout=open(registro, "w"), stderr=subprocess.STDOUT)
