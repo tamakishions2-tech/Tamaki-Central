@@ -402,7 +402,7 @@ async function desenharPrevia(id){
       <select id="pvEst" style="width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:inherit">${[PADRAO,...ativas()].map(d=>`<option value="${esc(d.id)}" ${(r.estetica||lerJ('tamaki-estetica-ultima','padrao'))===d.id?'selected':''}>${esc((d.icone||'🎨')+' '+d.nome)}</option>`).join('')}</select></label>
     <div class="mots" id="pvMots"></div><div class="btns"><button class="btn pri" id="pvGerar">✨ Gerar motions</button><button class="btn" id="pvDlc">Gerenciar estéticas</button></div><div id="motionBox"></div>
     ${R.producao&&R.producao.texto?`<h3>🎭 Com a Tamaki (linha de produção)</h3><p class="mute">Gera as ${String(R.producao.texto).split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length} falas no Estúdio de voz, os sons da aba Efeitos e os motions (estética escolhida acima), grava a Tamaki no Palco com a expressão de cada fala e monta no Editor: ela em cima, a caixa de diálogo no meio, o jogo embaixo e os motions em destaque por cima do jogo. O Kaggle da voz precisa estar ligado.</p>
-    <div class="btns"><button class="btn pri" id="pvProd" style="flex:1;min-height:48px">🎭 Produzir com a Tamaki</button></div>`:''}
+    <div class="btns"><button class="btn pri" id="pvProd" style="flex:1;min-height:48px">🎬 Fazer tudo (até a prévia)</button></div>`:''}
     <h3>Tudo junto</h3><p class="mute">Manda os cortes marcados e os motions já gerados. Cada motion entra no tempo dele, por cima do vídeo.</p>
     <div class="btns"><button class="btn ok" id="pvEd" ${it?'':'disabled'} style="flex:1;min-height:48px">🎬 Mandar tudo pro Editor</button></div>`;
   r.estetica=$('#pvEst').value;
@@ -415,7 +415,7 @@ async function desenharPrevia(id){
     if(window.parent===window)return toast('Abra o Estúdio pela Central para produzir com a Tamaki');
     const rot={titulo:P.titulo||R.projeto||'Roteiro',texto:P.texto,pasta:P.pasta||R.projeto||'',video:R.video,final:P.final||'',redes:P.redes||'',sons:P.sons||[],estetica:r.estetica||'',
       motions:(R.motions||[]).filter(m=>m&&(m.fala!=null||m.papel==='final'||m.papel==='titulo'))};
-    pausar();window.parent.postMessage({central:'produzir',roteiro:rot},location.origin);toast('🎬 Mandei pra Central: acompanhe na barra 🎬 do topo');};
+    pausar();window.parent.postMessage({central:'produzir',roteiro:rot},location.origin);toast('🎬 Mandei pra Central: no fim abre a 👁 prévia');};
   desenharMots(r);
   $('#pvLista').onclick=e=>{const l=e.target.closest('[data-i]');if(!l)return;const i=+l.dataset.i;
     if(e.target.tagName==='INPUT'){r.off=r.off||[];e.target.checked?r.off=r.off.filter(x=>x!==i):r.off.push(i);l.classList.toggle('off',!e.target.checked);salvaResp();desenharMots(r);}

@@ -254,7 +254,7 @@
   }
   let rodando = false, rodandoDesde = 0;
   async function produzir(nota, aviso0) {
-    const ETAPA = {"🔌": "voz", "🎙": "falas", "🎧": "efeitos", "✨": "motions", "🎭": "palco", "🎞": "editor", "✓": "pronto"};
+    const ETAPA = {"🔌": "voz", "🎙": "falas", "🎧": "efeitos", "✨": "motions", "👁": "previa", "🎭": "palco", "🎞": "editor", "✓": "pronto"};
     const aviso = t => { (aviso0 || (() => {}))(t); const e = Object.keys(ETAPA).find(k => t.startsWith(k));
       sinal(e ? ETAPA[e] : /^(Parei|Estúdio de voz desligado|O motor|O roteiro está vazio|As \d+ falas|Já estou)/.test(t) ? "erro" : "info", t); };
     sinal("recebido", `📥 Roteiro “${nota.titulo || "Roteiro"}” recebido na Escrita`);
@@ -290,18 +290,112 @@
       sinal("palco", "🎭 Abrindo o Palco…");
       const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
       if (pr.erro) aviso(`⚠ Sem a cena do Palco (${pr.erro}). Monto só com o jogo.`);
-      const r = await editor({palco: pr.id || null, palcoDur: pr.dur || null, layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", sons, motions: mots, video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null}, aviso);
+      const dados = {palco: pr.id || null, palcoDur: pr.dur || null, layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", sons, motions: mots, video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null};
       const extra = semEmo.size ? ` · sem emoção treinada: ${[...semEmo].join(", ")}` : "";
-      if (r.erro) return aviso(`As ${ids.length} falas estão na pasta “${pasta.nome}”, mas ${r.erro}.${extra}`);
-      abrirAba("editor", false);
-      aviso(`✓ Vídeo montado no Editor: ${ids.length} falas${mots.length ? ` + ${mots.length} motions` : ""}${sons.length ? ` + ${sons.length} sons` : ""}${vids[0] || nota.video ? " + gameplay" : " (sem gameplay na pasta)"}, título e final.${extra}`);
+      const resumo = `${ids.length} falas${mots.length ? ` + ${mots.length} motions` : ""}${sons.length ? ` + ${sons.length} sons` : ""}${dados.video ? " + gameplay" : " (sem gameplay na pasta)"}`;
       gravaJ("tamaki-producao-feito", Object.assign(lerJ("tamaki-producao-feito", {}), {[nota.id]: assinatura(nota)}));
+      if (nota.previa) { // para na prévia: ele assiste e só então manda pro Editor
+        const pv = {titulo: nota.titulo || "Roteiro", dados, resumo, extra, quando: Date.now()}; gravaJ("tamaki-previa", pv);
+        sinal("previa", `👁 Prévia pronta: ${resumo}.${extra} Assista e toque em 🎞 Mandar pro Editor.`);
+        abrirPrevia(pv); return;
+      }
+      await paraEditor(dados, resumo, extra, aviso);
     } catch (e) { aviso("Parei: " + e.message); }
     finally { rodando = false; }
+  }
+  async function paraEditor(dados, resumo, extra, aviso) {
+    const r = await editor(dados, aviso);
+    if (r.erro) return aviso(`As falas estão na Biblioteca, mas ${r.erro}.${extra || ""}`);
+    abrirAba("editor", false);
+    aviso(`✓ Vídeo montado no Editor: ${resumo}.${extra || ""}`);
+  }
+  /* ---------- 👁 Prévia: toca tudo junto (Tamaki em cima, caixa de fala, jogo embaixo, motions e sons) antes do Editor ---------- */
+  async function abrirPrevia(pv) {
+    pv = pv || lerJ("tamaki-previa", null); if (!pv || !pv.dados) return alert("Ainda não tem prévia. Produza um roteiro primeiro.");
+    const d = pv.dados, aviso = t => sinal(t.startsWith("✓") ? "pronto" : t.startsWith("🎞") ? "editor" : "info", t);
+    const tira = document.getElementById("tmkPrevia"); if (tira) tira.remove();
+    const cx = document.createElement("div"); cx.id = "tmkPrevia";
+    cx.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;color:#f4f1e8;font:15px system-ui,sans-serif";
+    const esc = x => String(x || "").replace(/[<>&"]/g, c => ({"<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;"}[c]));
+    const bt = "min-height:46px;padding:0 18px;border-radius:12px;border:0;font-weight:700;font-size:15px";
+    cx.innerHTML = `<b style="font-size:16px">👁 Prévia · ${esc(pv.titulo)}</b><small style="color:#a7a39a">${esc(pv.resumo)}</small>
+      <canvas width="360" height="640" style="flex:1;min-height:0;max-width:100%;aspect-ratio:9/16;background:#000;border-radius:10px"></canvas>
+      <input type="range" min="0" max="1000" value="0" style="width:min(100%,420px)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button data-a="play" style="${bt}">▶ Tocar</button>
+      <button data-a="ed" style="${bt};background:#f2b51d;color:#151515">🎞 Mandar pro Editor</button><button data-a="x" style="${bt}">✕ Fechar</button></div>
+      <small style="color:#a7a39a">Carregando a prévia…</small>`;
+    document.body.appendChild(cx);
+    const cv = cx.querySelector("canvas"), g = cv.getContext("2d"), barra = cx.querySelector("input"), msg = cx.querySelectorAll("small")[1], W = 360, H = 640;
+    const ler = id => id ? bib("readonly", s => s.get(id)).catch(() => null) : Promise.resolve(null), urls = [];
+    const vid = async id => { const it = await ler(id); if (!it || !it.blob) return null; const u = URL.createObjectURL(it.blob); urls.push(u);
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = u;
+      await new Promise(ok => { v.onloadeddata = ok; v.onerror = ok; setTimeout(ok, 8000); }); return v.videoWidth ? v : null; };
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = async id => { const it = await ler(id); if (!it || !it.blob) return null; try { return await ac.decodeAudioData(await it.blob.arrayBuffer()); } catch (e) { return null; } };
+    // a mesma linha do tempo do Editor (montarLayoutPalco)
+    const blocos = []; let t = .2;
+    for (const [k, id] of (d.falas || []).entries()) { const b = await buf(id), dur = b ? b.duration : 2, p = (d.pausasFinais || d.pausas || [])[k], pausa = p != null && isFinite(p) ? +p : .3;
+      blocos.push({k, ini: t, fala: dur, fim: t + dur + pausa, cena: (d.cenas || [])[k], close: !!(d.closes || [])[k] && !!d.palco, b}); t += dur + pausa; }
+    const FIM = t + .4; if (blocos.length) blocos[blocos.length - 1].fim = FIM;
+    const jogo = await vid(d.video), palco = await vid(d.palco);
+    let cur = 0; for (const [i, b] of blocos.entries()) { if (b.cena != null && isFinite(b.cena)) cur = +b.cena; b.gIni = cur; b.gDe = i ? b.ini : 0; cur += b.fim - b.gDe; }
+    const sons = []; for (const x of d.sons || []) { const b = blocos.find(y => y.k === x.k), bf = await buf(x.bib); if (b && bf) sons.push({b: bf, t: b.ini + (+x.atraso || 0), vol: x.vol != null ? +x.vol : .7}); }
+    const mots = []; for (const x of d.motions || []) { const b = blocos.find(y => y.k === x.k), v = await vid(x.bib); if (b && v) mots.push({v, t: b.ini + (+x.atraso || 0), dur: isFinite(v.duration) ? v.duration : 2.5, tela: x.tela || b.close}); }
+    const off = document.createElement("canvas"), og = off.getContext("2d", {willReadFrequently: true});
+    try { await document.fonts.load('12px "Press Start 2P"'); } catch (e) {}
+    msg.textContent = `${blocos.length} falas · ${FIM.toFixed(1)} s · ${mots.length} motions · ${sons.length} sons${jogo ? "" : " · ⚠ sem o vídeo do jogo"}${palco ? "" : " · ⚠ sem a cena do Palco"}`;
+    let tocando = false, t0 = 0, pos = 0, fontes = [], raf = 0;
+    const agora = () => tocando ? ac.currentTime - t0 : pos;
+    const sincVid = (v, alvo, toca) => { if (!v) return; alvo = Math.max(0, Math.min(alvo, (isFinite(v.duration) ? v.duration : 1e9) - .05));
+      if (Math.abs(v.currentTime - alvo) > .35) try { v.currentTime = alvo; } catch (e) {}
+      if (toca && v.paused) v.play().catch(() => {}); else if (!toca && !v.paused) v.pause(); };
+    const linhas = (txt, max) => { const ls = []; let l = ""; for (const p of txt.split(" ")) { const n = l ? l + " " + p : p; if (g.measureText(n).width > max && l) { ls.push(l); l = p; } else l = n; } if (l) ls.push(l); return ls; };
+    const contorno = (txt, x, y) => { g.strokeText(txt, x, y); g.fillText(txt, x, y); };
+    function desenha() {
+      const tt = agora(), b = blocos.find(x => tt < x.fim) || blocos[blocos.length - 1]; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.textAlign = "center";
+      if (!b) return;
+      if (palco) { sincVid(palco, tt, tocando); const pw = palco.videoWidth, ph = palco.videoHeight;
+        if (b.close) { const h0 = W * ph / pw, s = H / h0 * 1.15, w = W * s, h = h0 * s; g.drawImage(palco, (W - w) / 2, (H - h) / 2 + H * .07, w, h); }
+        else { g.save(); g.beginPath(); g.rect(0, 0, W, 260); g.clip(); const w = Math.max(W, 260 * pw / ph), h = w * ph / pw; g.drawImage(palco, (W - w) / 2, (260 - h) / 2, w, h); g.restore(); } }
+      const txt = String((d.legendas || [])[b.k] || "");
+      if (!b.close) {
+        if (jogo) { sincVid(jogo, b.gIni + tt - b.gDe, tocando); const vw = jogo.videoWidth, vh = jogo.videoHeight, xr = vw === 1152 && vh === 720,
+            c = xr ? {l: .215, t: .1, r: .045, b: .1} : {l: 0, t: 0, r: 0, b: 0}, sw = vw * (1 - c.l - c.r), sh = vh * (1 - c.t - c.b), s = Math.min(W / sw, 240 / sh), w = sw * s, h = sh * s;
+          g.drawImage(jogo, vw * c.l, vh * c.t, sw, sh, (W - w) / 2, 400 + (240 - h) / 2, w, h); }
+        g.fillStyle = "#000"; g.fillRect(0, 265, W, 125); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(7, 272, W - 14, 111); g.lineWidth = 1; g.strokeRect(11, 276, W - 22, 103);
+        const n = Math.round(txt.length * Math.min(1, Math.max(0, (tt - b.ini) / Math.max(.4, b.fala * .85))));
+        g.font = '11px "Press Start 2P", monospace'; g.fillStyle = "#fff"; const ls = linhas(txt.slice(0, n), W - 50); ls.forEach((x, i) => g.fillText(x, W / 2, 331 - (ls.length - 1) * 9 + i * 18));
+      } else { const pal = txt.split(" "), gr = []; for (let i = 0; i < pal.length;) { const q = pal.length - i === 4 ? 2 : Math.min(3, pal.length - i); gr.push(pal.slice(i, i + q).join(" ")); i += q; }
+        const tot = gr.reduce((a, x) => a + x.length + 2, 0); let ta = b.ini, trecho = gr[gr.length - 1] || ""; for (const x of gr) { const dd = Math.max(.35, b.fala * (x.length + 2) / tot); if (tt < ta + dd) { trecho = x; break; } ta += dd; }
+        g.font = "bold 28px system-ui"; g.lineWidth = 6; g.strokeStyle = "#000"; g.fillStyle = /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,}|!/.test(trecho) ? "#F2B51D" : "#fff"; if (tt >= b.ini && tt < b.ini + b.fala + .3) contorno(trecho, W / 2, H * .8); }
+      if (tt < 3 && d.titulo && !(d.motions || []).some(x => x.papel === "titulo")) { g.font = "bold 20px system-ui"; g.lineWidth = 4; g.strokeStyle = "#000"; g.fillStyle = "#fff"; contorno(d.titulo, W / 2, b.close ? 60 : 245); }
+      if (blocos.length && tt > FIM - 3 && d.final && !(d.motions || []).some(x => x.papel === "final")) { g.font = "bold 20px system-ui"; g.lineWidth = 4; g.strokeStyle = "#000"; g.fillStyle = "#fff"; contorno(d.final, W / 2, 70); }
+      for (const m of mots) { const dentro = tt >= m.t && tt < m.t + m.dur; sincVid(m.v, tt - m.t, tocando && dentro); if (!dentro) continue;
+        const vw = m.v.videoWidth, vh = m.v.videoHeight, w = m.tela ? Math.min(W, H * vw / vh) : W, h = w * vh / vw, x = (W - w) / 2, y = m.tela ? (H - h) / 2 : 520 - h / 2;
+        off.width = Math.max(1, Math.round(w)); off.height = Math.max(1, Math.round(h)); og.drawImage(m.v, 0, 0, off.width, off.height); const im = og.getImageData(0, 0, off.width, off.height), px = im.data;
+        for (let i = 0; i < px.length; i += 4) { const r = px[i], gg = px[i + 1], bb = px[i + 2]; if (gg > 90 && gg > r * 1.35 && gg > bb * 1.35) px[i + 3] = 0; }
+        og.putImageData(im, 0, 0); g.drawImage(off, x, y); }
+      barra.value = Math.round(tt / FIM * 1000);
+      if (tocando && tt >= FIM) parar(0);
+    }
+    const loop = () => { try { desenha(); } catch (e) {} raf = requestAnimationFrame(loop); };
+    function parar(em) { tocando = false; pos = em; for (const f of fontes) try { f.stop(); } catch (e) {} fontes = []; for (const v of [jogo, palco, ...mots.map(m => m.v)]) if (v) v.pause(); cx.querySelector('[data-a="play"]').textContent = "▶ Tocar"; }
+    async function tocar(de) { try { await ac.resume(); } catch (e) {} if (de >= FIM - .05) de = 0; t0 = ac.currentTime - de; tocando = true;
+      const vai = (bf, ini, vol) => { if (ini + bf.duration <= de) return; const s = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = vol; s.buffer = bf; s.connect(gn); gn.connect(ac.destination);
+        s.start(ac.currentTime + Math.max(0, ini - de), Math.max(0, de - ini)); fontes.push(s); };
+      for (const b of blocos) if (b.b) vai(b.b, b.ini, 1); for (const x of sons) vai(x.b, x.t, x.vol);
+      cx.querySelector('[data-a="play"]').textContent = "⏸ Pausar"; }
+    barra.oninput = () => { const v = barra.value / 1000 * FIM; if (tocando) { parar(v); tocar(v); } else pos = v; };
+    cx.onclick = async e => { const a = e.target.closest("[data-a]"); if (!a) return;
+      if (a.dataset.a === "play") { if (tocando) parar(agora()); else tocar(pos); return; }
+      parar(0); cancelAnimationFrame(raf); urls.forEach(u => URL.revokeObjectURL(u)); try { ac.close(); } catch (er) {} cx.remove();
+      if (a.dataset.a === "ed") { sinal("editor", "🎞 Mandando a prévia pro Editor…"); try { await paraEditor(d, pv.resumo || "", pv.extra || "", aviso); } catch (er) { sinal("erro", "⚠ " + er.message); } }
+      else sinal("info", "👁 Prévia fechada. Para ver de novo: ⋮ › 🎬 Produção › 👁 Ver a prévia."); };
+    loop();
   }
   // para saber se o roteiro mudou desde a última vez que virou vídeo
   const assinatura = n => { const s = (n.titulo || "") + "|" + linhasDe(n.html).map(l => l.linha).join("\n"); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
   const jaFeito = n => lerJ("tamaki-producao-feito", {})[n.id] === assinatura(n);
 
-  window.TamakiProducao = {produzir, linhasDe, tomDe, jaFeito, ocupado: () => rodando, gerarSons, gerarMotions};
+  window.TamakiProducao = {produzir, linhasDe, tomDe, jaFeito, ocupado: () => rodando, gerarSons, gerarMotions, abrirPrevia, temPrevia: () => !!lerJ("tamaki-previa", null)};
 })();

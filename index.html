@@ -222,6 +222,9 @@ dialog textarea{width:100%;min-height:40vh;background:#0d0d0d;color:var(--tx);bo
 <dialog id="dProd">
   <h2 style="margin:0 0 6px;font-family:var(--fonte)">🎬 Produção</h2>
   <p class="mut" id="prodResumo" style="margin-bottom:8px">Nenhum vídeo sendo produzido agora.</p>
+  <div class="row" style="margin-bottom:8px"><button class="bt pri" id="prodZip" style="flex:1;min-height:52px">📦 Fazer tudo com a resposta do Claude</button><button class="bt" id="prodVer">👁 Ver a prévia</button></div>
+  <input type="file" id="prodArq" accept=".zip,.json,application/zip,application/json" hidden>
+  <p class="mut" style="margin:0 0 8px;font-size:.8rem">Escolha o .zip que o Claude mandou: voz → sons → motions → Palco → 👁 prévia. Só vai pro Editor quando você tocar em 🎞 Mandar pro Editor.</p>
   <ul class="etapas" id="prodEtapas"></ul>
   <div id="prodLog" aria-label="O que aconteceu"></div>
   <p class="rot">Roteiros prontos do Claude<small>Toque em 🎬 num episódio, ou produza a série toda em sequência (um depois do outro no Editor).</small></p>
@@ -912,19 +915,20 @@ addEventListener("message", async e => { const d = e.data || {}; if (e.origin !=
   if (!d.fica) d.aba = abaVisivel(d.aba); if (!ABAS[d.aba]) return;
   if (d.fica) { if (!frames[d.aba]) srcDe(d.aba).then(s => frame(d.aba, s)); } else ir(d.aba); });
 /* ---------- 🎬 acompanhar a produção: barra no topo + janela com as etapas ---------- */
-const ETAPAS = [["recebido", "Roteiro recebido"], ["escrita", "Escrita salvou o roteiro"], ["voz", "Estúdio de voz ligado"], ["falas", "Falas geradas"], ["efeitos", "Sons da aba Efeitos"], ["motions", "Motions gerados"], ["palco", "Palco gravando a Tamaki"], ["editor", "Editor montando"], ["pronto", "Vídeo pronto no Editor"]];
+const ETAPAS = [["recebido", "Roteiro recebido"], ["escrita", "Escrita salvou o roteiro"], ["voz", "Estúdio de voz ligado"], ["falas", "Falas geradas"], ["efeitos", "Sons da aba Efeitos"], ["motions", "Motions gerados"], ["palco", "Palco gravando a Tamaki"], ["previa", "Prévia pronta (assista antes do Editor)"], ["editor", "Editor montando"], ["pronto", "Vídeo pronto no Editor"]];
 let PROD = lerJ("central-producao", {log: [], feito: {}, erro: false});
 const salvaProd = () => gravaJ("central-producao", {log: PROD.log.slice(-60), feito: PROD.feito, erro: PROD.erro, n: PROD.n, total: PROD.total, quando: PROD.quando});
 const hora = t => new Date(t).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
 let prodVigia = 0;
 function prodSinal(d){
   if (d.etapa == "inicio") PROD = {log: [], feito: {}, erro: false};
+  if (d.etapa == "previa") PROD.parado = true; else if (d.etapa == "editor" || d.etapa == "inicio") PROD.parado = false;
   PROD.quando = Date.now();
   if (d.etapa == "falas" && d.total) { PROD.n = d.n; PROD.total = d.total; PROD.feito.voz = 1; }
   if (ETAPAS.some(e => e[0] == d.etapa)) { const i = ETAPAS.findIndex(e => e[0] == d.etapa); ETAPAS.slice(0, i).forEach(e => { if (e[0] != "falas" || d.etapa != "falas") PROD.feito[e[0]] = 1; }); if (d.etapa == "pronto") { PROD.feito.pronto = 1; PROD.feito.falas = 1; } }
   if (d.etapa == "erro") PROD.erro = true; else if (d.etapa != "info") PROD.erro = false;
   if (d.texto) PROD.log.push(hora(d.quando || Date.now()) + "  " + d.texto);
-  clearTimeout(prodVigia); if (!PROD.feito.pronto && !PROD.erro) prodVigia = setTimeout(() => prodSinal({etapa: "erro", texto: "⚠ Nada aconteceu nos últimos 3 minutos. Veja se o Kaggle está ligado e se a aba Escrita abriu."}), 180000);
+  clearTimeout(prodVigia); if (!PROD.feito.pronto && !PROD.erro && !PROD.parado) prodVigia = setTimeout(() => prodSinal({etapa: "erro", texto: "⚠ Nada aconteceu nos últimos 3 minutos. Veja se o Kaggle está ligado e se a aba Escrita abriu."}), 180000);
   salvaProd(); prodTela();
 }
 function prodTela(){
@@ -934,7 +938,7 @@ function prodTela(){
   $("#prod").classList.toggle("ok", fim); $("#prod").classList.toggle("erro", PROD.erro);
   $("#prodI").textContent = PROD.erro ? "⚠" : fim ? "✓" : "⏳"; $("#prodI").className = PROD.erro || fim ? "" : "gi";
   $("#prodT").textContent = ult.replace(/^\S+\s+/, ""); $("#prodB").style.width = pct + "%";
-  $("#prodResumo").textContent = !PROD.log.length ? "Nenhum vídeo sendo produzido agora." : PROD.erro ? "Parou com erro. Veja o registro abaixo." : fim ? "Pronto! O vídeo está montado no Editor." : "Produzindo… pode trocar de aba, a barra continua aqui em cima.";
+  $("#prodResumo").textContent = !PROD.log.length ? "Nenhum vídeo sendo produzido agora." : PROD.parado && !fim && !PROD.erro ? "A prévia está pronta: toque em 👁 Ver a prévia e, se gostar, em 🎞 Mandar pro Editor." : PROD.erro ? "Parou com erro. Veja o registro abaixo." : fim ? "Pronto! O vídeo está montado no Editor." : "Produzindo… pode trocar de aba, a barra continua aqui em cima.";
   $("#prodEtapas").innerHTML = ETAPAS.map(([k, n]) => { const ok = PROD.feito[k], agora = !ok && !PROD.erro && ETAPAS.findIndex(e => !PROD.feito[e[0]]) == ETAPAS.findIndex(e => e[0] == k) && PROD.log.length;
     return `<li class="${ok || agora ? "" : "esp"}"><b>${ok ? "✅" : agora ? "⏳" : "○"}</b><span>${n}${k == "falas" && PROD.total ? ` (${Math.min(PROD.total, (PROD.n || 0) + (ok ? 1 : 0))} de ${PROD.total})` : ""}</span></li>`; }).join("");
   $("#prodLog").textContent = PROD.log.join("\n") || "Ainda nada.";
@@ -953,6 +957,28 @@ $("#prodIr").onclick = async () => { const t = $("#prodCola").value.trim(); if (
   if (!r || !r.texto) { $("#prodResumo").textContent = "⚠ Não achei o roteiro nesse texto. Copie o link inteiro de novo (ele é bem comprido)."; return; }
   $("#dProd").close(); $("#prodCola").value = "";
   try { await produzirRoteiro(r, true); } catch (e) { prodSinal({etapa: "erro", texto: "⚠ Erro na Central: " + (e.message || e)}); } };
+// 📦 um botão só: lê o .zip/.json da resposta do Claude e faz tudo até a prévia
+async function lerZipCentral(f){ const u8 = new Uint8Array(await f.arrayBuffer()), dv = new DataView(u8.buffer), out = []; let i = 0;
+  while (i + 30 <= u8.length && dv.getUint32(i, true) == 0x04034b50) { const met = dv.getUint16(i + 8, true), tam = dv.getUint32(i + 18, true), nl = dv.getUint16(i + 26, true), el = dv.getUint16(i + 28, true);
+    const nome = new TextDecoder().decode(u8.subarray(i + 30, i + 30 + nl)), ini = i + 30 + nl + el; let dados = u8.subarray(ini, ini + tam);
+    if (met == 8) dados = new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    out.push({nome, texto: new TextDecoder().decode(dados)}); i = ini + tam; }
+  return out; }
+function roteiroDaResposta(R){ if (!R) return null;
+  if (R.tamaki == "resposta-claude" && R.producao && R.producao.texto) { const P = R.producao;
+    return {titulo: P.titulo || R.projeto || "Roteiro", texto: P.texto, pasta: P.pasta || R.projeto || "", video: R.video, final: P.final || "", redes: P.redes || "", sons: P.sons || [],
+      motions: (R.motions || []).filter(m => m && (m.fala != null || m.papel == "final" || m.papel == "titulo")), estetica: lerJ("tamaki-estetica-ultima", "padrao")}; }
+  if (R.texto && R.titulo) return R; return null; }
+$("#prodZip").onclick = () => $("#prodArq").click();
+$("#prodVer").onclick = () => { if (!window.TamakiProducao || !TamakiProducao.temPrevia()) return aviso("Ainda não tem prévia: produza um roteiro primeiro."); $("#dProd").close(); TamakiProducao.abrirPrevia(); };
+$("#prodArq").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let textos = []; try { textos = /\.zip$/i.test(f.name) || (f.type || "").includes("zip") ? (await lerZipCentral(f)).filter(a => /\.json$/i.test(a.nome)).map(a => a.texto) : [await f.text()]; } catch (er) { return aviso("Não consegui abrir esse arquivo: " + er.message); }
+  const rots = []; for (const t of textos) { try { const r = roteiroDaResposta(JSON.parse(t.replace(/^\uFEFF/, ""))); if (r) rots.push(r); } catch (er) {} }
+  if (!rots.length) return aviso("Esse arquivo não tem roteiro pra Tamaki. Peça pro Claude mandar a resposta com a parte “producao”.");
+  const r = rots[0];
+  if (!confirm(`🎬 Fazer tudo de “${r.titulo}”?\n\nVoz (${String(r.texto).split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).length} falas) → sons da aba Efeitos (${(r.sons || []).length}) → motions (${(r.motions || []).length}) → Palco → 👁 prévia.\nO Kaggle da voz precisa estar ligado e o Palco vai aparecer na tela enquanto grava.${rots.length > 1 ? `\n\n(O arquivo tem ${rots.length} roteiros: começo pelo primeiro.)` : ""}`)) return;
+  $("#dProd").close();
+  try { await produzirRoteiro(r, true); } catch (er) { prodSinal({etapa: "erro", texto: "⚠ Erro na Central: " + (er.message || er)}); } };
 // qualquer erro escondido durante a produção aparece na faixa
 addEventListener("error", e => { if (PROD.log.length && !PROD.feito.pronto && !PROD.erro) prodSinal({etapa: "info", texto: "⚠ " + (e.message || "erro") }); });
 addEventListener("unhandledrejection", e => { if (PROD.log.length && !PROD.feito.pronto) prodSinal({etapa: "erro", texto: "⚠ " + ((e.reason && e.reason.message) || e.reason || "erro")}); });
@@ -973,8 +999,8 @@ $("#prodSeries").onclick = async e => { const b = e.target.closest("[data-a]"); 
   $("#dProd").close();
   for (const [i, ep] of lista.entries()) {
     if (lista.length > 1) prodSinal({etapa: "info", texto: `📺 Episódio ${i + 1} de ${lista.length}: ${ep.titulo}`});
-    await produzirRoteiro(ep, true);
-    if (!PROD.feito.pronto) { prodSinal({etapa: "erro", texto: `⚠ Parei no episódio “${ep.titulo}”. Os anteriores estão no Editor.`}); break; }
+    await produzirRoteiro(lista.length > 1 ? Object.assign({}, ep, {previa: false}) : ep, true);
+    if (!PROD.feito.pronto && !PROD.parado) { prodSinal({etapa: "erro", texto: `⚠ Parei no episódio “${ep.titulo}”. Os anteriores estão no Editor.`}); break; }
     const f = lerJ("central-roteiros-feitos", {}); f[ep.titulo] = Date.now(); gravaJ("central-roteiros-feitos", f);
   } };
 $("#verProd").addEventListener("click", carregarSeries); $("#prod").addEventListener("click", carregarSeries);
@@ -1016,7 +1042,7 @@ async function produzirRoteiro(r, jaConfirmou){
   prodSinal({etapa: "inicio"}); prodSinal({etapa: "recebido", texto: `📥 Roteiro “${r.titulo}” recebido · ${String(r.texto).split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).length} falas`});
   if (await cGet("o-escrita")) prodSinal({etapa: "info", texto: "⚠ A aba Escrita está usando um código guardado só neste aparelho. Se nada acontecer: segure a aba Escrita › ↺ Voltar ao original."});
   // guarda o roteiro na Escrita (sem esperar por ela) e a própria Central produz
-  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || "", motions: Array.isArray(r.motions) ? r.motions : [], sons: Array.isArray(r.sons) ? r.sons : [], estetica: r.estetica || ""};
+  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || "", previa: r.previa !== false, motions: Array.isArray(r.motions) ? r.motions : [], sons: Array.isArray(r.sons) ? r.sons : [], estetica: r.estetica || ""};
   if (frames.escrita) { try { frames.escrita.contentWindow.postMessage({roteiroNovo: r, soSalvar: true}, location.origin); } catch (e) {} }
   else { try { const D = lerJ("kurogane:data", {}); D.notas = D.notas || []; if (!D.notas.some(n => n.pasta == "roteiros" && n.titulo == nota.titulo && n.html == html)) { D.notas.push({id: nota.id, titulo: nota.titulo, html, pasta: "roteiros", criado: Date.now(), editado: Date.now()}); gravaJ("kurogane:data", D); } } catch (e) {} }
   if (!window.TamakiProducao) return prodSinal({etapa: "erro", texto: "⚠ A linha de produção (producao.js) não carregou. Toque no ⟳ do navegador e tente de novo."});
