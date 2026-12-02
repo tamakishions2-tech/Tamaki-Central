@@ -772,6 +772,12 @@ def contar():
 # ---------- 7. gerar o dataset (a voz em uso fala as frases) ----------
 D = {"rodando": False, "parar": False, "msg": "parado", "descartadas": 0, "amostra": None, "ultima": None}
 
+def origem_dataset():
+    try:
+        return json.load(open(DSINFO)).get("origem", "voz") if contar() else None
+    except Exception:
+        return None
+
 def voz_do_dataset():
     try:
         return json.load(open(DSINFO)).get("voz")
@@ -895,7 +901,7 @@ def job_coraa(qtd):
         open(f"{DS}/frases.txt", "w", encoding="utf-8").write("\n".join(frases))
         json.dump({"voz": CONF["ativa"], "origem": "coraa"}, open(DSINFO, "w"))
         CONF["quantidade"] = max(20, len(frases)); gravar_cfg(); escrever_metadata()
-        CO["msg"] = f"pronto: {len(frases)} trechos de conversa real. Agora treine como voz nova, começando do português original."
+        CO["msg"] = f"pronto: {len(frases)} trechos de conversa real. Agora o passo 2: Treinar."
         log(f"CORAA: {len(frases)} trechos prontos para o treino")
         threading.Thread(target=backup, daemon=True).start()
     except Exception as e:
@@ -1255,7 +1261,7 @@ def status():
             "design": {"rodando": VD["rodando"], "n": len(VD["versoes"]), "msg": VD["msg"], "texto": VD["texto"]},
             "dataset": {"feitas": contar(), "total": int(CONF["quantidade"]), "rodando": D["rodando"], "msg": D["msg"],
                         "descartadas": D["descartadas"], "ultima": D["ultima"], "amostra": D["amostra"],
-                        "voz": dv if contar() else None, "voz_nome": nome_voz(dv) if dv and contar() else ""},
+                        "voz": dv if contar() else None, "voz_nome": nome_voz(dv) if dv and contar() else "", "origem": origem_dataset()},
             "treino": info.get("treino", {}),
             "emocoes": {"rodando": EMO["rodando"], "msg": EMO["msg"], "atual": EMO["atual"], "fila": [x["id"] for x in EMO["fila"]],
                         "feitas": EMO["feitas"][-20:], "passo": EMO["passo"], "passos": EMO["passos"], "lista": emocoes_publicas(CONF["ativa"])},

@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#120f24}
 &lt;html lang="pt-BR" data-tema="noite">
 &lt;head>
 &lt;meta charset="utf-8">
-&lt;meta name="tvz-versao" content="5.3">
+&lt;meta name="tvz-versao" content="6.0">
 &lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 &lt;title>Estúdio de voz · Tamaki&lt;/title>
 &lt;link rel="preconnect" href="https://fonts.googleapis.com">
@@ -158,6 +158,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .recorte-area{position:relative;width:min(300px,80vw);aspect-ratio:1;margin:8px auto;touch-action:none;border-radius:12px;overflow:hidden;background:#000;cursor:grab}
 .recorte-area canvas{width:100%;height:100%;display:block}
 .recorte-area::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);outline:2px solid #fff;pointer-events:none}
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+.modo{background:var(--sup2);border:2px solid var(--borda);border-radius:14px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;text-align:center;min-height:118px}
+.modo .ic{font-size:1.9em;line-height:1.2} .modo small{color:var(--suave);font-size:.8em;line-height:1.3}
+.modo[aria-pressed="true"]{border-color:var(--cor);box-shadow:0 0 0 2px var(--cor) inset}
+.num.feito{background:var(--ok);color:#000}
+.escolhas{display:grid;gap:10px;margin:10px 0}
+.escolhas .btn{display:block;width:100%;text-align:left;min-height:64px;font-size:1.05em}
+.escolhas .btn small{display:block;font-weight:400;color:var(--suave);font-size:.82em}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .presets .btn[aria-pressed="true"]{border-color:var(--cor);color:var(--cor)}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--sup2);border:1px solid var(--cor);
@@ -192,14 +200,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       &lt;audio id="usoAudio" controls hidden>&lt;/audio>
       &lt;p class="msg" id="tarefaTxt">&lt;/p>
     &lt;/div>
+    &lt;div class="aviso ruim" id="guiaLigar" hidden>O Kaggle está desligado: sem ele as vozes não falam. &lt;button class="btn" id="irLigar" style="margin-top:8px">🔌 Ligar o Kaggle&lt;/button>&lt;/div>
     &lt;h3>Minhas vozes&lt;/h3>
     &lt;p class="dica" id="gradeDica">Toque numa voz para usar. As que estão “no aparelho” ficam prontas no Kaggle ao tocar. ⭐ = voz base (a que entra sozinha quando o Kaggle liga).&lt;/p>
     &lt;div class="grade" id="grade">&lt;/div>
     &lt;div class="btns">
-      &lt;button class="btn pri" id="novaAudio">＋ Adicionar voz (com um áudio)&lt;/button>
+      &lt;button class="btn pri" id="novaAudio">＋ Adicionar voz&lt;/button>
       &lt;button class="btn" id="editarVozes" aria-pressed="false">✏️ Editar e apagar vozes&lt;/button>
-      &lt;button class="btn" id="irCriar">✨ Criar do nada&lt;/button>
-      &lt;button class="btn" id="abrirCartao">📂 Abrir cartão&lt;/button>
       &lt;input type="file" id="cartaoArq" accept=".json,.voz,application/json" hidden>
     &lt;/div>
   &lt;/section>
@@ -236,6 +243,7 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
 
   &lt;!-- CRIAR -->
   &lt;section class="aba" id="criar">
+    &lt;div class="btns" style="margin-top:0">&lt;button class="btn" id="voltarVozes">← Voltar para Vozes&lt;/button>&lt;/div>
     &lt;h2>Criar voz do nada&lt;/h2>
     &lt;p class="dica">Descreva a voz. Escolha a versão que mais gostar e salve com nome e foto.&lt;/p>
     &lt;div class="bloco">
@@ -253,110 +261,111 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
     &lt;div id="versoes">&lt;/div>
   &lt;/section>
 
-  &lt;!-- TREINAR -->
+  &lt;!-- TREINAR (emoções + jeito de falar) -->
   &lt;section class="aba" id="treinar">
-    &lt;div class="bloco em-uso">&lt;div class="avatar" id="trFoto">&lt;/div>&lt;div style="flex:1">&lt;div class="dica">Treinando a voz&lt;/div>&lt;b id="trVoz">—&lt;/b>&lt;/div>&lt;/div>
-    &lt;div class="aviso ruim" id="trSemVoz" hidden>Escolha ou crie uma voz sua na aba Vozes para poder treinar.&lt;/div>
+    &lt;div class="bloco em-uso">&lt;div class="avatar" id="trFoto">&lt;/div>&lt;div style="flex:1">&lt;div class="dica">Ensinando a voz&lt;/div>&lt;b id="trVoz">—&lt;/b>&lt;/div>&lt;/div>
+    &lt;span id="emFoto" hidden>&lt;/span>&lt;span id="emVoz" hidden>&lt;/span>
+    &lt;div class="aviso ruim" id="trSemVoz" hidden>Primeiro escolha a voz da Tamaki na aba 🎙️ Vozes (toque nela).&lt;/div>
+    &lt;div class="aviso ruim" id="emAntigo" hidden>O Kaggle está com o código antigo. Rode de novo no Kaggle (Save &amp;amp; Run All).&lt;/div>
+    &lt;span id="emSemVoz" hidden>&lt;/span>
 
-    &lt;div class="bloco passo">&lt;span class="num">1&lt;/span>&lt;div>
-      &lt;h3>Frases de treino&lt;/h3>
-      &lt;p class="dica">A voz em uso fala as frases. As emboladas são descartadas.&lt;/p>
+    &lt;h3 style="margin-bottom:6px">O que você quer ensinar?&lt;/h3>
+    &lt;div class="modos" role="group" aria-label="O que ensinar">
+      &lt;button class="modo" data-modo="emo" aria-pressed="true">&lt;span class="ic">🎭&lt;/span>&lt;b>Emoções&lt;/b>&lt;small>brava, feliz, triste… · recomendado&lt;/small>&lt;/button>
+      &lt;button class="modo" data-modo="fala" aria-pressed="false">&lt;span class="ic">🗣️&lt;/span>&lt;b>Jeito de falar&lt;/b>&lt;small>ritmo de conversa · experimental&lt;/small>&lt;/button>
+    &lt;/div>
+
+    &lt;!-- caminho 1: emoções -->
+    &lt;div id="modoEmo">
+      &lt;div class="bloco passo">&lt;span class="num" id="emNum1">1&lt;/span>&lt;div>
+        &lt;h3>Ensine as emoções&lt;/h3>
+        &lt;p class="dica">Um toque só: ela aprende 10 emoções no jeito dela. Leva uns 20 a 40 minutos. Pode usar as outras abas enquanto isso.&lt;/p>
+        &lt;div class="btns">&lt;button class="btn pri largo" id="pacInstalar">🎭 Ensinar as emoções da Tamaki&lt;/button>&lt;button class="btn" id="emParar">■ Parar&lt;/button>&lt;/div>
+        &lt;div class="barra">&lt;b id="emBarra">&lt;/b>&lt;/div>
+        &lt;p class="msg" id="emMsg">&lt;/p>
+        &lt;p class="dica" id="pacMsg" style="margin:4px 0 0">&lt;/p>
+      &lt;/div>&lt;/div>
+      &lt;div class="bloco passo">&lt;span class="num" id="emNum2">2&lt;/span>&lt;div>
+        &lt;h3>Ouça e refaça as fracas&lt;/h3>
+        &lt;p class="dica">Toque ▶ para ouvir. Se não gostar, ↻ Refazer só esta.&lt;/p>
+        &lt;div id="emProntas">&lt;p class="dica">Nenhuma ainda.&lt;/p>&lt;/div>
+        &lt;div class="btns">&lt;button class="btn" id="pacAnalisar">🔎 Quais ficaram fracas?&lt;/button>&lt;/div>
+      &lt;/div>&lt;/div>
+      &lt;div class="bloco passo">&lt;span class="num">3&lt;/span>&lt;div>
+        &lt;h3>Use nas falas&lt;/h3>
+        &lt;p>Na aba 💬 Falar, escreva a emoção entre parênteses: &lt;code>(brava) Que absurdo!&lt;/code>&lt;/p>
+        &lt;p class="dica">Vale até aparecer outra. &lt;code>(normal)&lt;/code> volta ao jeito de sempre.&lt;/p>
+      &lt;/div>&lt;/div>
+      &lt;details class="bloco">&lt;summary>&lt;b>Mais opções de emoções&lt;/b>&lt;/summary>
+        &lt;p class="dica">Escolher uma por uma, criar uma emoção sua ou usar uma gravação sua como exemplo.&lt;/p>
+        &lt;div id="emLista">&lt;/div>
+        &lt;details style="margin-top:10px">&lt;summary>＋ Criar uma emoção sua&lt;/summary>
+          &lt;div style="display:grid;grid-template-columns:1fr 80px;gap:8px">
+            &lt;div>&lt;label class="rot" for="emNome">Nome&lt;/label>&lt;input type="text" id="emNome" maxlength="24" placeholder="Ex.: Dengosa">&lt;/div>
+            &lt;div>&lt;label class="rot" for="emEmoji">Ícone&lt;/label>&lt;input type="text" id="emEmoji" maxlength="4" placeholder="🥺">&lt;/div>
+          &lt;/div>
+          &lt;label class="rot" for="emFrase">Uma frase cheia dessa emoção &lt;span class="dica">(uns 10 segundos de fala)&lt;/span>&lt;/label>
+          &lt;textarea id="emFrase" style="min-height:80px" placeholder="Ex.: Ai, deixa eu ir, vai… por favorzinho, eu prometo que volto cedo, tá bom?">&lt;/textarea>
+          &lt;div class="btns">&lt;button class="btn" id="emAdd">Pôr na lista&lt;/button>&lt;/div>
+        &lt;/details>
+        &lt;label class="rot" for="emVersoes">Versões de cada emoção &lt;span class="dica">(ela escolhe a melhor)&lt;/span>&lt;/label>
+        &lt;select id="emVersoes">&lt;option value="2">2 (mais rápido)&lt;/option>&lt;option value="3">3&lt;/option>&lt;option value="4" selected>4 (recomendado)&lt;/option>&lt;option value="6">6 (mais demorado)&lt;/option>&lt;/select>
+        &lt;div class="btns">&lt;button class="btn" id="emTreinar">🎭 Ensinar só as marcadas&lt;/button>&lt;/div>
+        &lt;div class="btns">&lt;button class="btn perigo" id="emApagarTodas" disabled>🗑 Apagar todas as emoções desta voz&lt;/button>&lt;/div>
+      &lt;/details>
+      &lt;input type="file" id="emArq" accept="audio/*" hidden>
+    &lt;/div>
+
+    &lt;!-- caminho 2: jeito de falar -->
+    &lt;div id="modoFala" hidden>
+      &lt;div class="aviso ruim">Experimental: nos testes de novembro a voz ficou pior. Por isso o treino cria uma &lt;b>voz nova&lt;/b> e a Tamaki Shion não muda. Se não gostar, é só apagar a voz nova.&lt;/div>
       &lt;div class="aviso ruim" id="dsOutra" hidden>&lt;/div>
-      &lt;label class="rot" for="qtdFrases">Quantas frases&lt;/label>
-      &lt;select id="qtdFrases">&lt;option>100&lt;/option>&lt;option>200&lt;/option>&lt;option selected>300&lt;/option>&lt;option>500&lt;/option>&lt;/select>
-      &lt;div class="barra">&lt;b id="dsBarra">&lt;/b>&lt;/div>
-      &lt;p id="dsTxt" class="dica" style="white-space:pre-line">0 frases&lt;/p>
-      &lt;div class="btns">
-        &lt;button class="btn pri" id="dsIniciar">Gerar frases&lt;/button>
-        &lt;button class="btn" id="dsParar">Pausar&lt;/button>
-        &lt;button class="btn" id="dsOuvir">Ouvir a última&lt;/button>
-      &lt;/div>
-      &lt;audio id="dsAudio" controls hidden>&lt;/audio>
-      &lt;div class="bloco" style="margin-top:12px">
-        &lt;h3 style="margin:0 0 4px">Conversas reais (recomendado)&lt;/h3>
-        &lt;p class="dica" style="margin:0 0 8px">Em vez de ela treinar com a própria voz (fica robótica), usa trechos de gente brasileira conversando de verdade. O timbre continua o dela; o que muda é o ritmo e o jeito solto.&lt;/p>
-        &lt;label class="rot" for="coQtd">Quantos trechos&lt;/label>
-        &lt;select id="coQtd">&lt;option value="400">400 (mais rápido)&lt;/option>&lt;option value="600" selected>600 (recomendado)&lt;/option>&lt;option value="900">900 (mais natural)&lt;/option>&lt;/select>
-        &lt;div class="btns">&lt;button class="btn principal" id="coBaixar">🗣️ Baixar conversas reais&lt;/button>&lt;button class="btn" id="coParar">Parar&lt;/button>&lt;/div>
-        &lt;p class="dica" id="coMsg" style="margin:8px 0 0">&lt;/p>
-      &lt;/div>
-      &lt;details style="margin-top:10px">&lt;summary>Mais opções&lt;/summary>
+      &lt;div class="bloco passo">&lt;span class="num" id="faNum1">1&lt;/span>&lt;div>
+        &lt;h3>Baixe as conversas reais&lt;/h3>
+        &lt;p class="dica">Trechos de gente brasileira conversando. Ela aprende o ritmo; o timbre continua o dela. Uns 5 a 10 minutos.&lt;/p>
+        &lt;div class="btns">&lt;button class="btn pri largo" id="coBaixar">⬇ Baixar conversas&lt;/button>&lt;button class="btn" id="coParar">■ Parar&lt;/button>&lt;/div>
+        &lt;p class="msg" id="coMsg">&lt;/p>
+      &lt;/div>&lt;/div>
+      &lt;div class="bloco passo">&lt;span class="num" id="faNum2">2&lt;/span>&lt;div>
+        &lt;h3>Treine&lt;/h3>
+        &lt;div id="novaCampos">
+          &lt;label class="rot" for="trNome">Nome da voz nova&lt;/label>
+          &lt;input type="text" id="trNome" maxlength="60" value="Tamaki solta">
+          &lt;div class="foto-linha">&lt;div class="avatar" id="trNovaFoto">？&lt;/div>
+            &lt;div class="btns" style="margin:0">&lt;button class="btn" id="trEscolherFoto">🖼 Foto&lt;/button>&lt;button class="btn" id="trTirarFoto" hidden>Tirar&lt;/button>&lt;/div>
+            &lt;input type="file" id="trFotoArq" accept="image/*" hidden>&lt;/div>
+        &lt;/div>
+        &lt;div class="btns">&lt;button class="btn pri largo" id="trIniciar">🏋️ Treinar&lt;/button>&lt;button class="btn" id="trParar">■ Parar&lt;/button>&lt;/div>
+        &lt;div class="barra">&lt;b id="trBarra">&lt;/b>&lt;/div>
+        &lt;p id="trTxt" class="dica">Ainda não treinou.&lt;/p>
+        &lt;div class="btns">&lt;button class="btn" id="trCartao" hidden>💳 Baixar cartão&lt;/button>&lt;/div>
+      &lt;/div>&lt;/div>
+      &lt;div class="bloco passo">&lt;span class="num">3&lt;/span>&lt;div>
+        &lt;h3>Compare&lt;/h3>
+        &lt;p class="dica">Ao terminar, a voz nova já fica em uso. Gere a mesma fala na aba 💬 Falar com ela e com a Tamaki Shion e escute as duas.&lt;/p>
+      &lt;/div>&lt;/div>
+      &lt;details class="bloco">&lt;summary>&lt;b>Mais opções do treino&lt;/b>&lt;/summary>
+        &lt;label class="rot" for="coQtd">Quantos trechos de conversa&lt;/label>
+        &lt;select id="coQtd">&lt;option value="400">400 (mais rápido)&lt;/option>&lt;option value="600" selected>600 (recomendado)&lt;/option>&lt;option value="900">900&lt;/option>&lt;/select>
+        &lt;label class="opcao">&lt;input type="radio" name="destino" value="nova" checked>&lt;span>&lt;b>Salvar como voz nova&lt;/b> &lt;span class="dica">(recomendado)&lt;/span>&lt;/span>&lt;/label>
+        &lt;label class="opcao">&lt;input type="radio" name="destino" value="atualizar">&lt;span>&lt;b id="optAtualizar">Atualizar esta voz&lt;/b>&lt;br>&lt;span class="dica">Muda a voz em uso. Não recomendado para a Tamaki Shion.&lt;/span>&lt;/span>&lt;/label>
+        &lt;label class="opcao">&lt;input type="checkbox" id="trLeve" checked>&lt;span>&lt;b>Treino leve&lt;/b> &lt;span class="dica">(recomendado: 2 voltas de leve, não estraga a dicção)&lt;/span>&lt;/span>&lt;/label>
+        &lt;label class="rot" for="epocas">Voltas (sem o treino leve)&lt;/label>
+        &lt;select id="epocas">&lt;option value="3">3&lt;/option>&lt;option value="5" selected>5&lt;/option>&lt;option value="8">8&lt;/option>&lt;/select>
+        &lt;label class="opcao">&lt;input type="checkbox" id="trZero">&lt;span>&lt;b>Começar do português original&lt;/b>&lt;br>&lt;span class="dica">Não aproveita a voz atual. Deixou a voz com “língua presa” em novembro.&lt;/span>&lt;/span>&lt;/label>
+        &lt;h3>Frases de treino&lt;/h3>
+        &lt;div class="barra">&lt;b id="dsBarra">&lt;/b>&lt;/div>
+        &lt;p id="dsTxt" class="dica" style="white-space:pre-line">0 frases&lt;/p>
+        &lt;p class="dica">Gerar frases com a própria voz não é recomendado (cópia de cópia deixa a voz metálica).&lt;/p>
+        &lt;label class="rot" for="qtdFrases">Quantas frases&lt;/label>
+        &lt;select id="qtdFrases">&lt;option>100&lt;/option>&lt;option>200&lt;/option>&lt;option selected>300&lt;/option>&lt;option>500&lt;/option>&lt;/select>
+        &lt;div class="btns">&lt;button class="btn" id="dsIniciar">Gerar frases com a voz&lt;/button>&lt;button class="btn" id="dsParar">Pausar&lt;/button>&lt;button class="btn" id="dsOuvir">Ouvir a última&lt;/button>&lt;/div>
+        &lt;audio id="dsAudio" controls hidden>&lt;/audio>
         &lt;label class="rot" for="dsZip">Enviar suas frases (zip com metadata.csv e pasta wavs)&lt;/label>
         &lt;input type="file" id="dsZip" accept=".zip">
-        &lt;div class="btns">
-          &lt;button class="btn" id="dsEnviar">Enviar zip&lt;/button>
-          &lt;button class="btn" id="dsBaixar">Baixar frases&lt;/button>
-          &lt;button class="btn perigo" id="dsLimpar">Apagar frases&lt;/button>
-        &lt;/div>
+        &lt;div class="btns">&lt;button class="btn" id="dsEnviar">Enviar zip&lt;/button>&lt;button class="btn" id="dsBaixar">Baixar frases&lt;/button>&lt;button class="btn perigo" id="dsLimpar">Apagar frases&lt;/button>&lt;/div>
       &lt;/details>
-    &lt;/div>&lt;/div>
-
-    &lt;div class="bloco passo">&lt;span class="num">2&lt;/span>&lt;div>
-      &lt;h3>Treinar e salvar&lt;/h3>
-      &lt;label class="rot" for="epocas">Voltas no treino&lt;/label>
-      &lt;select id="epocas">&lt;option value="3">3 (rápido)&lt;/option>&lt;option value="5" selected>5 (recomendado)&lt;/option>&lt;option value="8">8 (mais firme)&lt;/option>&lt;/select>
-      &lt;label class="opcao">&lt;input type="checkbox" id="trLeve">&lt;span>&lt;b>Treino leve&lt;/b>&lt;br>&lt;span class="dica">Recomendado com as conversas reais: só 2 voltas, bem de leve. Ganha ritmo sem estragar a dicção.&lt;/span>&lt;/span>&lt;/label>
-      &lt;label class="opcao">&lt;input type="checkbox" id="trZero">&lt;span>&lt;b>Começar do português original&lt;/b>&lt;br>&lt;span class="dica">Não aproveita treinos antigos. Deixe desmarcado para partir da voz que você já gosta.&lt;/span>&lt;/span>&lt;/label>
-      &lt;label class="opcao">&lt;input type="radio" name="destino" value="atualizar" checked>&lt;span>&lt;b id="optAtualizar">Atualizar esta voz&lt;/b>&lt;br>&lt;span class="dica">O treino novo entra na mesma voz. O cartão dela continua valendo.&lt;/span>&lt;/span>&lt;/label>
-      &lt;label class="opcao">&lt;input type="radio" name="destino" value="nova">&lt;span>&lt;b>Salvar como voz nova&lt;/b>&lt;br>&lt;span class="dica">Fica uma voz separada, com nome e foto. A atual continua igual.&lt;/span>&lt;/span>&lt;/label>
-      &lt;div id="novaCampos" hidden>
-        &lt;label class="rot" for="trNome">Nome da voz nova&lt;/label>
-        &lt;input type="text" id="trNome" maxlength="60" placeholder="Ex.: Tamaki rouca">
-        &lt;div class="foto-linha">&lt;div class="avatar" id="trNovaFoto">？&lt;/div>
-          &lt;div class="btns" style="margin:0">&lt;button class="btn" id="trEscolherFoto">🖼 Foto&lt;/button>&lt;button class="btn" id="trTirarFoto" hidden>Tirar&lt;/button>&lt;/div>
-          &lt;input type="file" id="trFotoArq" accept="image/*" hidden>&lt;/div>
-      &lt;/div>
-      &lt;div class="barra">&lt;b id="trBarra">&lt;/b>&lt;/div>
-      &lt;p id="trTxt" class="dica">Ainda não treinou.&lt;/p>
-      &lt;div class="btns">
-        &lt;button class="btn pri" id="trIniciar">Treinar&lt;/button>
-        &lt;button class="btn" id="trParar">Parar&lt;/button>
-        &lt;button class="btn" id="trCartao" hidden>💳 Baixar cartão&lt;/button>
-      &lt;/div>
-    &lt;/div>&lt;/div>
-  &lt;/section>
-
-  &lt;!-- EMOÇÕES -->
-  &lt;section class="aba" id="emocoes">
-    &lt;div class="bloco em-uso">&lt;div class="avatar" id="emFoto">&lt;/div>&lt;div style="flex:1">&lt;div class="dica">Emoções da voz&lt;/div>&lt;b id="emVoz">—&lt;/b>&lt;/div>&lt;/div>
-    &lt;div class="aviso ruim" id="emAntigo" hidden>O Kaggle está com o código antigo, sem emoções. Troque a célula pelo &lt;b>tamaki_estudio_voz_kaggle.py&lt;/b> versão 3 e rode de novo (Save &amp;amp; Run All).&lt;/div>
-    &lt;div class="aviso ruim" id="emSemVoz" hidden>Escolha ou crie uma voz sua na aba Vozes para treinar emoções.&lt;/div>
-    &lt;div class="bloco">
-      &lt;h3 style="margin:0 0 4px">📦 Pacote de emoções da Tamaki&lt;/h3>
-      &lt;p class="dica" style="margin:0 0 8px">10 emoções com frases no jeito dela (feliz, animada, brava, triste, assustada, sarcástica, cochicho, rindo, calma e surpresa). Entra na voz em uso como um extra: a voz não muda, só ganha as emoções. &lt;b>Versão 2:&lt;/b> cada emoção tem o ritmo certo (triste e calma mais devagar e mais graves, brava e animada com mais força) e uma IA que reconhece emoções escuta todas as versões e fica com a que soa mais como a emoção. Leva uns 15–25 min.&lt;/p>
-      &lt;div class="btns">&lt;button class="btn pri" id="pacInstalar">📦 Instalar na voz em uso&lt;/button>&lt;button class="btn" id="pacAnalisar">🔎 O que a IA ouve nas minhas emoções&lt;/button>&lt;/div>
-      &lt;p class="dica" id="pacMsg" style="margin:8px 0 0">&lt;/p>
     &lt;/div>
-    &lt;div class="bloco passo">&lt;span class="num">1&lt;/span>&lt;div>
-      &lt;h3>Escolha as emoções&lt;/h3>
-      &lt;p class="dica">Marque quantas quiser. O Kaggle faz uma depois da outra, e cada uma entra na voz (e no cartão) assim que fica pronta.&lt;/p>
-      &lt;div id="emLista">&lt;/div>
-      &lt;details style="margin-top:10px">&lt;summary>＋ Criar uma emoção sua&lt;/summary>
-        &lt;div style="display:grid;grid-template-columns:1fr 80px;gap:8px">
-          &lt;div>&lt;label class="rot" for="emNome">Nome&lt;/label>&lt;input type="text" id="emNome" maxlength="24" placeholder="Ex.: Dengosa">&lt;/div>
-          &lt;div>&lt;label class="rot" for="emEmoji">Ícone&lt;/label>&lt;input type="text" id="emEmoji" maxlength="4" placeholder="🥺">&lt;/div>
-        &lt;/div>
-        &lt;label class="rot" for="emFrase">Uma frase cheia dessa emoção &lt;span class="dica">(uns 10 segundos de fala)&lt;/span>&lt;/label>
-        &lt;textarea id="emFrase" style="min-height:80px" placeholder="Ex.: Ai, deixa eu ir, vai… por favorzinho, eu prometo que volto cedo, tá bom?">&lt;/textarea>
-        &lt;div class="btns">&lt;button class="btn" id="emAdd">Pôr na lista&lt;/button>&lt;/div>
-      &lt;/details>
-      &lt;label class="rot" for="emVersoes">Versões de cada emoção &lt;span class="dica">(ele escolhe a melhor; as outras ficam guardadas)&lt;/span>&lt;/label>
-      &lt;select id="emVersoes">&lt;option value="2">2 (mais rápido)&lt;/option>&lt;option value="3">3&lt;/option>&lt;option value="4" selected>4 (recomendado)&lt;/option>&lt;option value="6">6 (mais opções, mais demorado)&lt;/option>&lt;/select>
-      &lt;div class="btns">&lt;button class="btn pri largo" id="emTreinar">🎭 Treinar as marcadas&lt;/button>&lt;button class="btn" id="emParar">Parar&lt;/button>&lt;/div>
-      &lt;div class="barra">&lt;b id="emBarra">&lt;/b>&lt;/div>
-      &lt;p class="msg" id="emMsg">&lt;/p>
-    &lt;/div>&lt;/div>
-    &lt;div class="bloco passo">&lt;span class="num">2&lt;/span>&lt;div>
-      &lt;h3>Emoções prontas nesta voz&lt;/h3>
-      &lt;div id="emProntas">&lt;p class="dica">Nenhuma ainda.&lt;/p>&lt;/div>
-      &lt;div class="btns" style="margin-top:10px">&lt;button class="btn perigo" id="emApagarTodas" disabled>🗑 Apagar todas as emoções desta voz&lt;/button>&lt;/div>
-    &lt;/div>&lt;/div>
-    &lt;div class="bloco">&lt;h3>Como usar&lt;/h3>
-      &lt;p>Na aba Falas, escreva a emoção entre parênteses: &lt;code>(brava) Que absurdo!&lt;/code>&lt;/p>
-      &lt;p>Ela vale até aparecer outra. &lt;code>(normal)&lt;/code> volta ao jeito de sempre.&lt;/p>
-      &lt;p class="dica">Também entende &lt;code>(raiva)&lt;/code>, &lt;code>(medo)&lt;/code>, &lt;code>(risos)&lt;/code>, &lt;code>(sussurro)&lt;/code>… Emoção que ainda não foi treinada sai com a voz normal.&lt;/p>
-    &lt;/div>
-    &lt;input type="file" id="emArq" accept="audio/*" hidden>
   &lt;/section>
 
   &lt;!-- SOM (tratamento da voz) -->
@@ -422,12 +431,10 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
 
 &lt;nav aria-label="Seções">
   &lt;button data-aba="vozes" aria-current="page">&lt;span>🎙️&lt;/span>Vozes&lt;/button>
-  &lt;button data-aba="falas">&lt;span>💬&lt;/span>Falas&lt;/button>
-  &lt;button data-aba="criar">&lt;span>✨&lt;/span>Criar&lt;/button>
-  &lt;button data-aba="treinar">&lt;span>🏋️&lt;/span>Treinar&lt;/button>
-  &lt;button data-aba="emocoes">&lt;span>🎭&lt;/span>Emoções&lt;/button>
+  &lt;button data-aba="falas">&lt;span>💬&lt;/span>Falar&lt;/button>
+  &lt;button data-aba="treinar">&lt;span>🎓&lt;/span>Treinar&lt;/button>
   &lt;button data-aba="som">&lt;span>🎚️&lt;/span>Som&lt;/button>
-  &lt;button data-aba="kaggle">&lt;span>🔌&lt;/span>Kaggle&lt;/button>
+  &lt;button data-aba="kaggle">&lt;span>🔌&lt;/span>Ligar&lt;/button>
 &lt;/nav>
 
 &lt;!-- folha da voz: nova, salvar versão criada ou editar -->
@@ -454,6 +461,17 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
     &lt;div class="btns">&lt;button class="btn largo" id="fBase">⭐ Usar como voz base da fala&lt;/button>&lt;/div>
     &lt;div class="btns">&lt;button class="btn perigo largo" id="fApagar">🗑 Apagar esta voz&lt;/button>&lt;/div>
   &lt;/div>
+&lt;/dialog>
+
+&lt;dialog id="adicionar" aria-labelledby="adTitulo">
+  &lt;h2 id="adTitulo">Adicionar voz&lt;/h2>
+  &lt;p class="dica">Escolha de onde vem a voz nova.&lt;/p>
+  &lt;div class="escolhas">
+    &lt;button class="btn" id="adAudio">🎤 Com um áudio&lt;small>10 a 15 segundos dela falando, sem música&lt;/small>&lt;/button>
+    &lt;button class="btn" id="irCriar">✨ Criar do nada&lt;small>descreva a voz e escolha a melhor versão&lt;/small>&lt;/button>
+    &lt;button class="btn" id="abrirCartao">📂 Abrir um cartão de voz&lt;small>arquivo .voz.json que você baixou antes&lt;/small>&lt;/button>
+  &lt;/div>
+  &lt;div class="btns">&lt;button class="btn largo" id="adFechar">Cancelar&lt;/button>&lt;/div>
 &lt;/dialog>
 
 &lt;dialog id="recorte" aria-labelledby="rcTitulo">
@@ -526,7 +544,18 @@ function irPara(aba) {
   $("main").scrollTop = 0;
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => irPara(b.dataset.aba));
-$("#irCriar").onclick = () => irPara("criar");
+$("#irCriar").onclick = () => { $("#adicionar").close(); irPara("criar"); };
+$("#voltarVozes").onclick = () => irPara("vozes");
+$("#irLigar").onclick = () => irPara("kaggle");
+$("#selo").style.cursor = "pointer"; $("#selo").onclick = () => irPara("kaggle");
+/* treinar: dois caminhos */
+function modoTreino(m) {
+  guardar("trmodo", m);
+  document.querySelectorAll(".modo").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === m));
+  $("#modoEmo").hidden = m !== "emo"; $("#modoFala").hidden = m !== "fala";
+}
+document.querySelectorAll(".modo").forEach(b => b.onclick = () => modoTreino(b.dataset.modo));
+modoTreino(ler("trmodo", "emo"));
 
 /* ---------- guardados no aparelho ---------- */
 function banco(nome, loja) {
@@ -638,6 +667,7 @@ function desenharVozes() {
   const sua = v &amp;&amp; v.id !== "padrao";
   $("#usoEditar").disabled = $("#usoCartao").disabled = $("#usoOuvir").disabled = !sua;
   $("#optAtualizar").textContent = sua ? `Atualizar “${v.nome}”` : "Atualizar esta voz";
+  $("#guiaLigar").hidden = !!S.url;
 }
 function desligado() { S.st = null; desenharVozes(); }
 async function tocarVoz(v) {
@@ -662,7 +692,7 @@ async function baixarCartao(id) {
 }
 $("#usoCartao").onclick = () => baixarCartao(ativa());
 $("#usoOuvir").onclick = async () => { try { const b = await api(`/vozes/${encodeURIComponent(ativa())}/referencia`, {blob: true}); const el = $("#usoAudio"); el.src = URL.createObjectURL(b); el.hidden = false; el.play().catch(() => {}); } catch (e) { toast(e.message); } };
-$("#abrirCartao").onclick = () => $("#cartaoArq").click();
+$("#abrirCartao").onclick = () => { $("#adicionar").close(); $("#cartaoArq").click(); };
 $("#cartaoArq").onchange = async () => {
   const f = $("#cartaoArq").files[0]; $("#cartaoArq").value = ""; if (!f) return;
   try {
@@ -745,7 +775,9 @@ $("#fBase").onclick = async () => {
   catch (e) { msg($("#folhaMsg"), /404|Not Found/i.test(e.message) ? "O Kaggle está com o código antigo: rode de novo (Save &amp; Run All)." : e.message, 1); }
 };
 $("#fCancelar").onclick = () => $("#folha").close();
-$("#novaAudio").onclick = () => abrirFolha("audio");
+$("#novaAudio").onclick = () => $("#adicionar").showModal();
+$("#adAudio").onclick = () => { $("#adicionar").close(); abrirFolha("audio"); };
+$("#adFechar").onclick = () => $("#adicionar").close();
 $("#usoEditar").onclick = () => { const v = vozAtiva(); if (v &amp;&amp; v.id !== "padrao") abrirFolha("editar", {id: v.id, nome: v.nome, foto: v.foto}); };
 $("#fSalvar").onclick = async () => {
   const nome = $("#fNome").value.trim();
@@ -809,6 +841,11 @@ function desenhar() {
   $("#trTxt").textContent = (tr.msg === "pronto" ? "Pronto: o treino foi salvo e a voz já está em uso." : (tr.msg || "Ainda não treinou.")) + (tr.perda != null ? ` · erro do modelo: ${tr.perda}` : "") + (tr.historico &amp;&amp; tr.historico.length ? ` · por volta: ${tr.historico.join(" → ")}` : "");
   $("#trIniciar").disabled = !!tr.rodando || !pronto || !sua || ds.feitas &lt; 20 || outra; $("#trParar").disabled = !tr.rodando;
   $("#trCartao").hidden = !(tr.msg === "pronto" &amp;&amp; sua);
+  const conversasOk = ds.origem === "coraa" &amp;&amp; ds.feitas >= 20 &amp;&amp; !outra;
+  $("#faNum1").textContent = conversasOk ? "✓" : "1"; $("#faNum1").classList.toggle("feito", conversasOk);
+  if (conversasOk &amp;&amp; !(co || {}).rodando) $("#coMsg").textContent = `Pronto: ${ds.feitas} trechos de conversa. Agora o passo 2.`;
+  const treinou = tr.msg === "pronto"; $("#faNum2").textContent = treinou ? "✓" : "2"; $("#faNum2").classList.toggle("feito", treinou);
+  if (!tr.rodando &amp;&amp; !treinou &amp;&amp; ds.feitas &lt; 20) $("#trTxt").textContent = "Faça o passo 1 primeiro.";
   desenharEmocoes(st, pronto);
 }
 
@@ -1006,6 +1043,7 @@ function desenharEmocoes(st, pronto) {
       &lt;div class="btns">&lt;button class="btn" data-a="ouvir">▶ Ouvir&lt;/button>${x.alts ? `&lt;button class="btn" data-a="outra">🔀 Outra versão (${x.alts})&lt;/button>` : ""}&lt;button class="btn" data-a="refazer">↻ Refazer só esta&lt;/button>&lt;button class="btn perigo" data-a="apagar" aria-label="Apagar ${esc(x.nome)}">🗑&lt;/button>&lt;/div>&lt;/div>`).join("")
     : '&lt;p class="dica">Nenhuma ainda. Marque as emoções acima e toque em Treinar.&lt;/p>';
   $("#emApagarTodas").disabled = !prontas.length || e.rodando;
+  const emOk = prontas.length >= 5; $("#emNum1").textContent = emOk ? "✓" : "1"; $("#emNum1").classList.toggle("feito", emOk);
   // emoção para todas as falas (aba Falas)
   const sel = $("#falaEmo"), v = sel.value;
   sel.innerHTML = '&lt;option value="">Normal&lt;/option>' + prontas.map(x => `&lt;option value="${esc(x.id)}">${esc(x.emoji + " " + x.nome)}&lt;/option>`).join("");
@@ -1063,7 +1101,7 @@ $("#pacInstalar").onclick = () => acao($("#pacInstalar"), async () => {
   const v = vozAtiva(); if (!v || v.id === "padrao") throw new Error("Escolha a voz da Tamaki em Vozes primeiro");
   if (!confirm(`Instalar as ${pac.emocoes.length} emoções em “${v.nome}”? As emoções com o mesmo nome são trocadas pelas do pacote.`)) return;
   await api("/emocoes/treinar", {body: {ids: [], sua: pac.emocoes, ajustes: {}, versoes: +$("#emVersoes").value || 4}});
-  $("#pacMsg").textContent = `Instalando ${pac.nome} v${pac.versao}. Cada emoção entra na voz assim que fica pronta (veja em “Emoções prontas”).`;
+  $("#pacMsg").textContent = `Começou. Cada emoção aparece no passo 2 assim que fica pronta.`;
   EM.sig = ""; await atualizar();
 });
 $("#emApagarTodas").onclick = () => acao($("#emApagarTodas"), async () => {
@@ -1120,7 +1158,7 @@ $("#trParar").onclick = () => acao($("#trParar"), () => api("/treino/parar", {me
 $("#trCartao").onclick = () => baixarCartao(ativa());
 $("#dsIniciar").onclick = () => acao($("#dsIniciar"), () => api("/dataset/iniciar", {body: {}}));
 $("#coBaixar").onclick = () => acao($("#coBaixar"), async () => {
-  if (!confirm("Trocar as frases de treino pelas conversas reais? As frases atuais desta voz são apagadas (a voz em si não muda).")) return;
+  if (!confirm("Baixar as conversas reais? Se já houver frases de treino, elas são trocadas (a voz em si não muda).")) return;
   await api("/dataset/coraa", {body: {qtd: +$("#coQtd").value}});
   $("#trZero").checked = false; $("#trLeve").checked = true; const nv = document.querySelector('input[name="destino"][value="nova"]'); if (nv) { nv.checked = true; nv.dispatchEvent(new Event("change", {bubbles: true})); }
   if (!$("#trNome").value.trim()) $("#trNome").value = "Tamaki solta";
