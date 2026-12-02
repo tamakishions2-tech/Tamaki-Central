@@ -253,11 +253,20 @@
     return out;
   }
   /* ---------- pronúncia: a voz fala do jeito brasileiro, a legenda continua com o nome certo ----------
-     Padrão abaixo + localStorage "tamaki-pronuncia" ({"Weedle": "Uídou"}) + "pronuncia" do roteiro. */
-  const PRONUNCIA = {"Pokémon": "Pokêmon", "Pokemon": "Pokêmon", "Pokédex": "Pokedéx", "Bulbasaur": "Bulbassauro", "Ivysaur": "Ivissauro", "Venusaur": "Venussauro", "Charmander": "Charmânder", "Charizard": "Charizárd",
-    "Squirtle": "Squírtou", "Pikachu": "Pikatchú", "Caterpie": "Catérpi", "Metapod": "Métapódi", "Butterfree": "Bâterfri", "Weedle": "Uídou", "Kakuna": "Cacúna", "Beedrill": "Bídril",
-    "Pidgey": "Pídgi", "Pidgeotto": "Pidgeóto", "Rattata": "Ratáta", "Spearow": "Spírou", "Mankey": "Mênquei", "Primeape": "Práimeipi", "Geodude": "Djiodúdi", "Onix": "Ônix", "Zubat": "Zubát",
-    "Viridian": "Viridiã", "Pewter": "Piúter", "Pallet": "Pálet", "Brock": "Bróc", "Misty": "Místi", "Gary": "Géri", "FireRed": "Fáiar Réd", "Fire Red": "Fáiar Réd"};
+     Padrão abaixo + localStorage "tamaki-pronuncia" ({"Weedle": "Wídou"}) + "pronuncia" do roteiro. */
+  /* Como a voz (que lê com as regras do português) fala os nomes em inglês — revisado em 2026-12-02:
+     1) acento agudo/circunflexo na sílaba forte do inglês (CA-ter-pie → Cáterpi; sem acento, palavra terminada em i/u vira oxítona);
+     2) W fica W (como em "Wilson"): "Uídou" com acento no U virava hiato, u-í-dou;
+     3) L no fim = U (Weedle → Wídou; Beedrill → Bídriu), como o brasileiro fala;
+     4) consoante no fim ganha o "i"/"e" que a gente fala (Metapod → Métapódi, Brock → Bróqui);
+     5) S + consoante no começo ganha "Is" (Spearow → Ispírou). */
+  const PRONUNCIA = {"Pokémon": "Pokêmon", "Pokemon": "Pokêmon", "Pokédex": "Pokedéquis", "Bulbasaur": "Bulbassauro", "Ivysaur": "Ivissauro", "Venusaur": "Venussauro",
+    "Charmander": "Charmânder", "Charmeleon": "Charmílion", "Charizard": "Charizárdi", "Squirtle": "Isquêrtou", "Wartortle": "Wórtortou", "Blastoise": "Blástoisi", "Pikachu": "Pikatchú",
+    "Caterpie": "Cáterpi", "Metapod": "Métapódi", "Butterfree": "Bâterfri", "Weedle": "Wídou", "Kakuna": "Kakúna", "Beedrill": "Bídriu",
+    "Pidgey": "Pídji", "Pidgeotto": "Pidjióto", "Pidgeot": "Pídjiót", "Rattata": "Ratáta", "Spearow": "Ispírou", "Mankey": "Mênqui", "Primeape": "Práimeipi",
+    "Geodude": "Djiodúdi", "Onix": "Ônix", "Zubat": "Zúbat", "Nidoran": "Nidorã", "Jigglypuff": "Djíglipâfi", "Psyduck": "Sáidâqui", "Magikarp": "Magicárpi", "Gyarados": "Garadós", "Snorlax": "Isnórlaxi",
+    "Viridian": "Viridian", "Pewter": "Piúter", "Pallet": "Pálete", "Cerulean": "Cerúlean", "Brock": "Bróqui", "Misty": "Místi", "Gary": "Guéri", "Ash": "Éxi",
+    "FireRed": "Fáier Rédi", "Fire Red": "Fáier Rédi", "Bug Catcher": "Bâg Quétcher"};
   function falado(t, extra) {
     const D = Object.assign({}, PRONUNCIA, lerJ("tamaki-pronuncia", {}), extra || {}); let s = String(t || "");
     for (const k of Object.keys(D).sort((a, b) => b.length - a.length)) s = s.replace(new RegExp("(^|[^\\p{L}])" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "giu"), (m, a) => a + D[k]);
