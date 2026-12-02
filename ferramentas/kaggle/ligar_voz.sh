@@ -15,6 +15,7 @@ case "${1:-ligar}" in
 import json, sys
 p = sys.argv[1]; m = json.load(open(p)); m.pop("id_no", None)
 m.update(enable_gpu=True, enable_internet=True, machine_shape="NvidiaTeslaT4")
+m.pop("docker_image", None); m["docker_image_pinning_type"] = "latest"  # a imagem fixada era a SEM GPU (de quando o acelerador estava em None)
 json.dump(m, open(p, "w"), ensure_ascii=False, indent=2)
 PY
     kg kernels push -p "$T" | grep -iE "version|error|erro" ; rm -rf "$T"   # o notebook baixado tem o CODIGO: não fica guardado
