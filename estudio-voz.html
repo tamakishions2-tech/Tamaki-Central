@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#120f24}
 &lt;html lang="pt-BR" data-tema="noite">
 &lt;head>
 &lt;meta charset="utf-8">
-&lt;meta name="tvz-versao" content="5.2">
+&lt;meta name="tvz-versao" content="5.3">
 &lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 &lt;title>Estúdio de voz · Tamaki&lt;/title>
 &lt;link rel="preconnect" href="https://fonts.googleapis.com">
@@ -153,6 +153,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .interruptor[aria-checked="true"]{background:var(--cor);border-color:var(--cor)}
 .interruptor[aria-checked="true"]::after{left:29px;background:var(--sobre)}
 .foto-linha{display:flex;gap:14px;align-items:center;margin-top:8px}
+.vcard.editando{border-style:dashed;border-color:var(--cor2)}
+.vcard .lapis{font-size:.85em;color:var(--cor2)}
+.recorte-area{position:relative;width:min(300px,80vw);aspect-ratio:1;margin:8px auto;touch-action:none;border-radius:12px;overflow:hidden;background:#000;cursor:grab}
+.recorte-area canvas{width:100%;height:100%;display:block}
+.recorte-area::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);outline:2px solid #fff;pointer-events:none}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.presets .btn[aria-pressed="true"]{border-color:var(--cor);color:var(--cor)}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--sup2);border:1px solid var(--cor);
   padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center;z-index:9}
 #toast.on{opacity:1}
@@ -186,10 +193,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       &lt;p class="msg" id="tarefaTxt">&lt;/p>
     &lt;/div>
     &lt;h3>Minhas vozes&lt;/h3>
-    &lt;p class="dica">Toque numa voz para usar. As que estão “no aparelho” ficam prontas no Kaggle ao tocar.&lt;/p>
+    &lt;p class="dica" id="gradeDica">Toque numa voz para usar. As que estão “no aparelho” ficam prontas no Kaggle ao tocar. ⭐ = voz base (a que entra sozinha quando o Kaggle liga).&lt;/p>
     &lt;div class="grade" id="grade">&lt;/div>
     &lt;div class="btns">
-      &lt;button class="btn pri" id="novaAudio">＋ Nova voz com um áudio&lt;/button>
+      &lt;button class="btn pri" id="novaAudio">＋ Adicionar voz (com um áudio)&lt;/button>
+      &lt;button class="btn" id="editarVozes" aria-pressed="false">✏️ Editar e apagar vozes&lt;/button>
       &lt;button class="btn" id="irCriar">✨ Criar do nada&lt;/button>
       &lt;button class="btn" id="abrirCartao">📂 Abrir cartão&lt;/button>
       &lt;input type="file" id="cartaoArq" accept=".json,.voz,application/json" hidden>
@@ -351,6 +359,50 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
     &lt;input type="file" id="emArq" accept="audio/*" hidden>
   &lt;/section>
 
+  &lt;!-- SOM (tratamento da voz) -->
+  &lt;section class="aba" id="som">
+    &lt;h2>Tratamento do som&lt;/h2>
+    &lt;p class="dica">Tira o metálico e o estridente das falas. Os ajustes salvos valem para o “Som macio” da aba Falas e para a linha de produção da Central. Roda no aparelho, sem mexer no Kaggle.&lt;/p>
+    &lt;div class="bloco">
+      &lt;h3 style="margin:0 0 4px">1. Áudio para testar&lt;/h3>
+      &lt;select id="somFala">&lt;option value="">Escolha uma fala…&lt;/option>&lt;/select>
+      &lt;div class="btns">&lt;button class="btn" id="somArqBtn">📂 Outro áudio&lt;/button>&lt;input type="file" id="somArq" accept="audio/*" hidden>&lt;/div>
+      &lt;p class="dica" id="somArqNome">&lt;/p>
+    &lt;/div>
+    &lt;div class="bloco">
+      &lt;h3 style="margin:0 0 4px">2. Jeito pronto&lt;/h3>
+      &lt;div class="presets" id="somPresets">&lt;/div>
+      &lt;label class="opcao">&lt;input type="checkbox" id="somLigado" checked>&lt;span>&lt;b>Tratamento ligado&lt;/b>&lt;br>&lt;span class="dica">Desligado, as falas saem do jeito que o Kaggle mandou.&lt;/span>&lt;/span>&lt;/label>
+    &lt;/div>
+    &lt;div class="bloco">
+      &lt;h3 style="margin:0 0 4px">3. Ajuste fino&lt;/h3>
+      &lt;div class="f">&lt;b>Tirar o metálico (faixa “de lata”) &lt;i id="vLata">&lt;/i>&lt;/b>&lt;input type="range" id="sLata" min="-12" max="0" step="0.5">&lt;/div>
+      &lt;div class="f">&lt;b>Onde fica o metálico &lt;i id="vLataHz">&lt;/i>&lt;/b>&lt;input type="range" id="sLataHz" min="2000" max="5000" step="50">&lt;/div>
+      &lt;div class="regua">&lt;span>mais grave&lt;/span>&lt;span>mais agudo&lt;/span>&lt;/div>
+      &lt;div class="f">&lt;b>Segurar o “s” chiado (de-esser) &lt;i id="vSss">&lt;/i>&lt;/b>&lt;input type="range" id="sSss" min="0" max="15" step="1">&lt;/div>
+      &lt;div class="f">&lt;b>Tirar o brilho falso de cima &lt;i id="vBrilho">&lt;/i>&lt;/b>&lt;input type="range" id="sBrilho" min="-15" max="0" step="0.5">&lt;/div>
+      &lt;div class="f">&lt;b>Corte dos agudos &lt;i id="vCorte">&lt;/i>&lt;/b>&lt;input type="range" id="sCorte" min="7000" max="16000" step="250">&lt;/div>
+      &lt;div class="f">&lt;b>Calor no corpo da voz &lt;i id="vCalor">&lt;/i>&lt;/b>&lt;input type="range" id="sCalor" min="0" max="8" step="0.5">&lt;/div>
+      &lt;div class="f">&lt;b>Tirar graves (zumbido) &lt;i id="vGrave">&lt;/i>&lt;/b>&lt;input type="range" id="sGrave" min="40" max="150" step="5">&lt;/div>
+      &lt;div class="f">&lt;b>Quente, tipo fita (saturação) &lt;i id="vQuente">&lt;/i>&lt;/b>&lt;input type="range" id="sQuente" min="0" max="50" step="1">&lt;/div>
+      &lt;div class="f">&lt;b>Um pouco de sala &lt;i id="vSala">&lt;/i>&lt;/b>&lt;input type="range" id="sSala" min="0" max="40" step="1">&lt;/div>
+      &lt;div class="f">&lt;b>Volume parelho (compressor) &lt;i id="vComp">&lt;/i>&lt;/b>&lt;input type="range" id="sComp" min="1" max="6" step="0.5">&lt;/div>
+    &lt;/div>
+    &lt;div class="bloco">
+      &lt;h3 style="margin:0 0 4px">4. Ouvir e salvar&lt;/h3>
+      &lt;div class="btns">&lt;button class="btn" id="somOrig">▶ Original&lt;/button>&lt;button class="btn pri" id="somTrat">▶ Tratado&lt;/button>&lt;button class="btn" id="somBaixar">⬇ Baixar tratado&lt;/button>&lt;/div>
+      &lt;audio id="somAudio" controls hidden>&lt;/audio>
+      &lt;div class="btns">&lt;button class="btn pri largo" id="somSalvar">💾 Salvar estes ajustes&lt;/button>&lt;button class="btn" id="somPadrao">↺ Padrão&lt;/button>&lt;/div>
+      &lt;p class="msg" id="somMsg">&lt;/p>
+    &lt;/div>
+    &lt;details class="bloco">&lt;summary>&lt;b>Por que fica metálico&lt;/b>&lt;/summary>
+      &lt;p>O Chatterbox monta o som com um “vocoder”. Quando ele erra, sobram uns harmônicos de lata entre 2 e 5 mil hertz e um chiado em cima. É defeito de dentro do modelo, então o tratamento disfarça, mas não some 100%.&lt;/p>
+      &lt;p>O que mais ajuda: cortar a faixa “de lata” (mexa em “Onde fica” até o metálico sumir), segurar o “s” só quando ele estoura, tirar o brilho falso e pôr um pouquinho de sala e de calor.&lt;/p>
+      &lt;p>Cuidado com exagero: tratamento forte demais também deixa a voz robótica ou abafada. Compare sempre com o original.&lt;/p>
+      &lt;p>Na hora de gerar, áudio de referência limpo e longo (10 a 15 segundos, sem música nem eco) deixa a voz menos metálica.&lt;/p>
+    &lt;/details>
+  &lt;/section>
+
   &lt;!-- KAGGLE -->
   &lt;section class="aba" id="kaggle">
     &lt;h2>Kaggle&lt;/h2>
@@ -374,6 +426,7 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
   &lt;button data-aba="criar">&lt;span>✨&lt;/span>Criar&lt;/button>
   &lt;button data-aba="treinar">&lt;span>🏋️&lt;/span>Treinar&lt;/button>
   &lt;button data-aba="emocoes">&lt;span>🎭&lt;/span>Emoções&lt;/button>
+  &lt;button data-aba="som">&lt;span>🎚️&lt;/span>Som&lt;/button>
   &lt;button data-aba="kaggle">&lt;span>🔌&lt;/span>Kaggle&lt;/button>
 &lt;/nav>
 
@@ -390,14 +443,32 @@ Tô até agora sem acreditar, sério mesmo. Gente, que dia!&lt;/textarea>
   &lt;input type="text" id="fNome" maxlength="60" placeholder="Ex.: Tamaki">
   &lt;label class="rot">Foto de perfil&lt;/label>
   &lt;div class="foto-linha">&lt;div class="avatar g" id="fFoto">？&lt;/div>
-    &lt;div class="btns" style="margin:0">&lt;button class="btn" id="fEscolher">🖼 Escolher&lt;/button>&lt;button class="btn" id="fTirar">Tirar&lt;/button>&lt;/div>
+    &lt;div class="btns" style="margin:0">&lt;button class="btn" id="fEscolher">🖼 Escolher&lt;/button>&lt;button class="btn" id="fEnquadrar" hidden>✂ Enquadrar&lt;/button>&lt;button class="btn" id="fTirar">Tirar&lt;/button>&lt;/div>
     &lt;input type="file" id="fFotoArq" accept="image/*" hidden>&lt;/div>
   &lt;p class="msg" id="folhaMsg">&lt;/p>
   &lt;div class="btns">
     &lt;button class="btn pri largo" id="fSalvar">Salvar&lt;/button>
     &lt;button class="btn" id="fCancelar">Cancelar&lt;/button>
   &lt;/div>
-  &lt;div class="btns" id="fApagarLinha">&lt;button class="btn perigo largo" id="fApagar">🗑 Apagar esta voz&lt;/button>&lt;/div>
+  &lt;div id="fApagarLinha">
+    &lt;div class="btns">&lt;button class="btn largo" id="fBase">⭐ Usar como voz base da fala&lt;/button>&lt;/div>
+    &lt;div class="btns">&lt;button class="btn perigo largo" id="fApagar">🗑 Apagar esta voz&lt;/button>&lt;/div>
+  &lt;/div>
+&lt;/dialog>
+
+&lt;dialog id="recorte" aria-labelledby="rcTitulo">
+  &lt;h2 id="rcTitulo">Enquadrar a foto&lt;/h2>
+  &lt;p class="dica">Arraste para mover. Dois dedos (ou a barra) para aproximar. O que fica dentro do círculo vira a foto.&lt;/p>
+  &lt;div class="recorte-area" id="rcArea">&lt;canvas id="rcTela" width="600" height="600">&lt;/canvas>&lt;/div>
+  &lt;div class="f">&lt;b>Zoom &lt;i id="rcZv">&lt;/i>&lt;/b>&lt;input type="range" id="rcZoom" min="1" max="5" step="0.01" value="1">&lt;/div>
+  &lt;div class="btns">
+    &lt;button class="btn" id="rcGirar">↻ Girar&lt;/button>&lt;button class="btn" id="rcEspelhar">⇋ Espelhar&lt;/button>&lt;button class="btn" id="rcCentro">⊙ Centralizar&lt;/button>
+  &lt;/div>
+  &lt;div class="f">&lt;b>Brilho &lt;i id="rcBv">&lt;/i>&lt;/b>&lt;input type="range" id="rcBrilho" min="60" max="140" step="1" value="100">&lt;/div>
+  &lt;div class="f">&lt;b>Contraste &lt;i id="rcCv">&lt;/i>&lt;/b>&lt;input type="range" id="rcContraste" min="60" max="140" step="1" value="100">&lt;/div>
+  &lt;div class="btns">
+    &lt;button class="btn pri largo" id="rcOk">Pronto&lt;/button>&lt;button class="btn" id="rcCancelar">Cancelar&lt;/button>
+  &lt;/div>
 &lt;/dialog>
 
 &lt;dialog id="ajustes" aria-labelledby="ajTitulo">
@@ -549,14 +620,18 @@ function vozesTodas() {
 }
 const ativa = () => S.st ? S.st.ativa : null;
 const vozAtiva = () => vozesTodas().find(v => v.id === ativa()) || null;
+const vozBase = () => (S.st &amp;&amp; S.st.base) || null;
 function etiqueta(v) {
   if (v.tipo === "padrao") return '&lt;span class="etq">padrão&lt;/span>';
-  return (v.tipo === "treinada" ? `&lt;span class="etq t">treinada v${v.versao || 1}&lt;/span>` : '&lt;span class="etq">referência&lt;/span>') + (v.emocoes &amp;&amp; v.emocoes.length ? ` &lt;span class="etq">🎭 ${v.emocoes.length}&lt;/span>` : "") + (v.noKaggle ? "" : ' &lt;span class="etq ap">no aparelho&lt;/span>');
+  return (v.id === vozBase() ? '&lt;span class="etq t">⭐ base&lt;/span> ' : "") + (v.tipo === "treinada" ? `&lt;span class="etq t">treinada v${v.versao || 1}&lt;/span>` : '&lt;span class="etq">referência&lt;/span>') + (v.emocoes &amp;&amp; v.emocoes.length ? ` &lt;span class="etq">🎭 ${v.emocoes.length}&lt;/span>` : "") + (v.noKaggle ? "" : ' &lt;span class="etq ap">no aparelho&lt;/span>');
 }
 function desenharVozes() {
   const lista = vozesTodas(), a = ativa();
-  $("#grade").innerHTML = lista.map(v => `&lt;button class="vcard" data-id="${esc(v.id)}" aria-pressed="${v.id === a}">&lt;div class="avatar">&lt;/div>&lt;span class="n">${v.id === a ? "✓ " : ""}${esc(v.nome)}&lt;/span>&lt;span>${etiqueta(v)}&lt;/span>&lt;/button>`).join("");
-  $("#grade").querySelectorAll(".vcard").forEach((b, i) => { avatar(b.querySelector(".avatar"), lista[i]); b.onclick = () => tocarVoz(lista[i]); });
+  const ed = S.editando, vis = ed ? lista.filter(v => v.id !== "padrao") : lista;
+  $("#grade").innerHTML = vis.length ? vis.map(v => `&lt;button class="vcard${ed ? " editando" : ""}" data-id="${esc(v.id)}" aria-pressed="${!ed &amp;&amp; v.id === a}">&lt;div class="avatar">&lt;/div>&lt;span class="n">${!ed &amp;&amp; v.id === a ? "✓ " : ""}${esc(v.nome)}&lt;/span>&lt;span>${etiqueta(v)}&lt;/span>${ed ? '&lt;span class="lapis">✏️ editar · 🗑 apagar&lt;/span>' : ""}&lt;/button>`).join("") : '&lt;p class="dica">Nenhuma voz sua ainda.&lt;/p>';
+  $("#grade").querySelectorAll(".vcard").forEach((b, i) => { avatar(b.querySelector(".avatar"), vis[i]); b.onclick = () => ed ? abrirFolha("editar", {id: vis[i].id, nome: vis[i].nome, foto: vis[i].foto, local: !vis[i].noKaggle}) : tocarVoz(vis[i]); });
+  $("#editarVozes").setAttribute("aria-pressed", !!ed); $("#editarVozes").textContent = ed ? "✓ Terminar de editar" : "✏️ Editar e apagar vozes";
+  $("#gradeDica").textContent = ed ? "Toque numa voz para mudar o nome e a foto, marcar como voz base ou apagar." : "Toque numa voz para usar. As que estão “no aparelho” ficam prontas no Kaggle ao tocar. ⭐ = voz base (a que entra sozinha quando o Kaggle liga).";
   const v = vozAtiva();
   [["#usoFoto", "#usoNome"], ["#falaFoto", "#falaVoz"], ["#trFoto", "#trVoz"], ["#emFoto", "#emVoz"]].forEach(([f, n]) => { avatar($(f), v); $(n).textContent = v ? v.nome : (S.url ? "—" : "Kaggle desligado"); });
   $("#usoEtq").innerHTML = v ? etiqueta(v) + (v.treinos ? ` &lt;span class="dica">· ${v.treinos} ${v.treinos === 1 ? "treino" : "treinos"}&lt;/span>` : "") : "";
@@ -601,22 +676,74 @@ $("#cartaoArq").onchange = async () => {
 
 /* ---------- folha: nova voz / salvar versão / editar ---------- */
 const F = {modo: null, id: null, i: null, foto: ""};
-async function fotoDe(arq) {
-  const img = await createImageBitmap(arq), s = Math.min(img.width, img.height), c = document.createElement("canvas");
-  c.width = c.height = 256; c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-  return c.toDataURL("image/jpeg", .82);
+/* ---------- enquadrar a foto (mover, zoom, girar, espelhar, brilho, contraste) ---------- */
+const R = {img: null, z: 1, x: 0, y: 0, rot: 0, flip: false, b: 100, ct: 100, fim: null, dedos: new Map(), dist: 0};
+function rcDesenhar(ctx, lado) {
+  const img = R.img, k = lado / 600, w = R.rot % 2 ? img.height : img.width, h = R.rot % 2 ? img.width : img.height;
+  const esc0 = 600 / Math.min(w, h) * R.z * k;
+  ctx.save(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, lado, lado);
+  ctx.filter = `brightness(${R.b}%) contrast(${R.ct}%)`;
+  ctx.translate(lado / 2 + R.x * k, lado / 2 + R.y * k); ctx.rotate(R.rot * Math.PI / 2); ctx.scale(R.flip ? -esc0 : esc0, esc0);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
 }
+function rcAtualizar() {
+  rcDesenhar($("#rcTela").getContext("2d"), 600);
+  $("#rcZoom").value = R.z; $("#rcZv").textContent = R.z.toFixed(2) + "×"; $("#rcBv").textContent = R.b + "%"; $("#rcCv").textContent = R.ct + "%";
+}
+function enquadrar(img) {
+  return new Promise(ok => {
+    Object.assign(R, {img, z: 1, x: 0, y: 0, rot: 0, flip: false, b: 100, ct: 100, fim: ok});
+    $("#rcBrilho").value = 100; $("#rcContraste").value = 100; rcAtualizar(); $("#recorte").showModal();
+  });
+}
+function rcFechar(res) { const f = R.fim; R.fim = null; $("#recorte").close(); if (f) f(res); }
+$("#rcOk").onclick = () => { const c = document.createElement("canvas"); c.width = c.height = 256; rcDesenhar(c.getContext("2d"), 256); rcFechar(c.toDataURL("image/jpeg", .85)); };
+$("#rcCancelar").onclick = () => rcFechar(null);
+$("#recorte").addEventListener("cancel", e => { e.preventDefault(); rcFechar(null); });
+$("#rcZoom").oninput = () => { R.z = +$("#rcZoom").value; rcAtualizar(); };
+$("#rcBrilho").oninput = () => { R.b = +$("#rcBrilho").value; rcAtualizar(); };
+$("#rcContraste").oninput = () => { R.ct = +$("#rcContraste").value; rcAtualizar(); };
+$("#rcGirar").onclick = () => { R.rot = (R.rot + 1) % 4; rcAtualizar(); };
+$("#rcEspelhar").onclick = () => { R.flip = !R.flip; rcAtualizar(); };
+$("#rcCentro").onclick = () => { R.x = R.y = 0; R.z = 1; rcAtualizar(); };
+(() => {
+  const a = $("#rcArea"), px = () => 600 / a.getBoundingClientRect().width;
+  const distancia = () => { const p = [...R.dedos.values()]; return p.length &lt; 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+  a.addEventListener("pointerdown", e => { a.setPointerCapture(e.pointerId); R.dedos.set(e.pointerId, {x: e.clientX, y: e.clientY}); R.dist = distancia(); });
+  a.addEventListener("pointermove", e => {
+    const p = R.dedos.get(e.pointerId); if (!p) return;
+    if (R.dedos.size === 1) { R.x += (e.clientX - p.x) * px(); R.y += (e.clientY - p.y) * px(); }
+    p.x = e.clientX; p.y = e.clientY;
+    if (R.dedos.size === 2) { const d = distancia(); if (R.dist > 0 &amp;&amp; d > 0) { const nz = Math.max(1, Math.min(5, R.z * d / R.dist)); R.x *= nz / R.z; R.y *= nz / R.z; R.z = nz; } R.dist = d; }
+    rcAtualizar();
+  });
+  const solta = e => { R.dedos.delete(e.pointerId); R.dist = distancia(); };
+  a.addEventListener("pointerup", solta); a.addEventListener("pointercancel", solta);
+  a.addEventListener("wheel", e => { e.preventDefault(); R.z = Math.max(1, Math.min(5, R.z * (e.deltaY &lt; 0 ? 1.08 : 1 / 1.08))); rcAtualizar(); }, {passive: false});
+})();
+async function fotoDe(arq) { return enquadrar(await createImageBitmap(arq)); }   // devolve null se cancelar
 function abrirFolha(modo, o = {}) {
-  Object.assign(F, {modo, id: o.id || null, i: o.i ?? null, foto: o.foto || ""});
+  Object.assign(F, {modo, id: o.id || null, i: o.i ?? null, foto: o.foto || "", local: !!o.local, fonte: null});
   $("#folhaTitulo").textContent = {audio: "Nova voz com um áudio", design: "Salvar esta versão como voz", editar: "Nome e foto"}[modo];
   $("#folhaAudio").hidden = modo !== "audio"; $("#fApagarLinha").hidden = modo !== "editar";
   $("#fNome").value = o.nome || ""; $("#fArq").value = ""; $("#fTexto").value = ""; msg($("#folhaMsg"), "");
-  avatar($("#fFoto"), {foto: F.foto, nome: o.nome || "?"}); $("#fTirar").hidden = !F.foto;
+  avatar($("#fFoto"), {foto: F.foto, nome: o.nome || "?"}); $("#fTirar").hidden = $("#fEnquadrar").hidden = !F.foto;
+  $("#fBase").hidden = F.local; $("#fBase").disabled = F.id === vozBase();
+  $("#fBase").textContent = F.id === vozBase() ? "⭐ Esta é a voz base da fala" : "⭐ Usar como voz base da fala";
   $("#folha").showModal();
 }
 $("#fEscolher").onclick = () => $("#fFotoArq").click();
-$("#fFotoArq").onchange = async () => { const a = $("#fFotoArq").files[0]; $("#fFotoArq").value = ""; if (!a) return; try { F.foto = await fotoDe(a); avatar($("#fFoto"), {foto: F.foto}); $("#fTirar").hidden = false; } catch (e) { msg($("#folhaMsg"), "Não consegui abrir a imagem.", 1); } };
-$("#fTirar").onclick = () => { F.foto = ""; avatar($("#fFoto"), {nome: $("#fNome").value || "?"}); $("#fTirar").hidden = true; };
+$("#fFotoArq").onchange = async () => { const a = $("#fFotoArq").files[0]; $("#fFotoArq").value = ""; if (!a) return; try { const img = await createImageBitmap(a); const r = await enquadrar(img); if (!r) return; F.fonte = img; F.foto = r; avatar($("#fFoto"), {foto: F.foto}); $("#fTirar").hidden = $("#fEnquadrar").hidden = false; } catch (e) { msg($("#folhaMsg"), "Não consegui abrir a imagem.", 1); } };
+$("#fEnquadrar").onclick = async () => {   // enquadra de novo (a foto escolhida agora, ou a foto que já estava)
+  try { const img = F.fonte || await createImageBitmap(await (await fetch(F.foto)).blob()); const r = await enquadrar(img); if (r) { F.fonte = img; F.foto = r; avatar($("#fFoto"), {foto: F.foto}); } }
+  catch (e) { msg($("#folhaMsg"), "Não consegui abrir a foto.", 1); }
+};
+$("#fTirar").onclick = () => { F.foto = ""; F.fonte = null; avatar($("#fFoto"), {nome: $("#fNome").value || "?"}); $("#fTirar").hidden = $("#fEnquadrar").hidden = true; };
+$("#editarVozes").onclick = () => { S.editando = !S.editando; desenharVozes(); };
+$("#fBase").onclick = async () => {
+  try { await api("/vozes/base", {body: {id: F.id}}); toast("Agora esta é a voz base da fala"); $("#fBase").disabled = true; $("#fBase").textContent = "⭐ Esta é a voz base da fala"; await atualizar(); }
+  catch (e) { msg($("#folhaMsg"), /404|Not Found/i.test(e.message) ? "O Kaggle está com o código antigo: rode de novo (Save &amp; Run All)." : e.message, 1); }
+};
 $("#fCancelar").onclick = () => $("#folha").close();
 $("#novaAudio").onclick = () => abrirFolha("audio");
 $("#usoEditar").onclick = () => { const v = vozAtiva(); if (v &amp;&amp; v.id !== "padrao") abrirFolha("editar", {id: v.id, nome: v.nome, foto: v.foto}); };
@@ -630,6 +757,7 @@ $("#fSalvar").onclick = async () => {
       const fd = new FormData(); fd.append("arquivo", arq); fd.append("texto", $("#fTexto").value); fd.append("nome", nome); fd.append("foto", F.foto);
       await api("/vozes/nova", {body: fd});
     } else if (F.modo === "design") await api("/vozes/nova_design", {body: {i: F.i, nome, foto: F.foto}});
+    else if (F.local) { const c = S.cartoes[F.id]; if (!c) throw new Error("cartão não encontrado"); c.nome = nome; c.foto = F.foto; await CARTOES.por(c); desenharVozes(); }
     else await api("/vozes/editar", {body: {id: F.id, nome, foto: F.foto}});
     $("#folha").close(); toast(F.modo === "editar" ? "Salvo" : `“${nome}” salva e em uso`); await atualizar();
   } catch (e) { msg($("#folhaMsg"), e.message, 1); }
@@ -637,7 +765,7 @@ $("#fSalvar").onclick = async () => {
 };
 $("#fApagar").onclick = async () => {
   if (!confirm("Apagar esta voz? O treino dela some do Kaggle, da nuvem e do aparelho.")) return;
-  try { await api("/vozes/apagar", {body: {id: F.id}}); delete S.cartoes[F.id]; await CARTOES.tirar(F.id); $("#folha").close(); toast("Voz apagada"); await atualizar(); }
+  try { if (!F.local) await api("/vozes/apagar", {body: {id: F.id}}); delete S.cartoes[F.id]; await CARTOES.tirar(F.id); $("#folha").close(); toast("Voz apagada"); desenharVozes(); await atualizar(); }
   catch (e) { msg($("#folhaMsg"), e.message, 1); }
 };
 
@@ -979,7 +1107,7 @@ $("#criarBtn").onclick = async () => { try { desenharVersoes(0); await api("/des
 const NV = {foto: ""};
 document.querySelectorAll('input[name="destino"]').forEach(r => r.onchange = () => { $("#novaCampos").hidden = document.querySelector('input[name="destino"]:checked').value !== "nova"; });
 $("#trEscolherFoto").onclick = () => $("#trFotoArq").click();
-$("#trFotoArq").onchange = async () => { const a = $("#trFotoArq").files[0]; $("#trFotoArq").value = ""; if (!a) return; NV.foto = await fotoDe(a); avatar($("#trNovaFoto"), {foto: NV.foto}); $("#trTirarFoto").hidden = false; };
+$("#trFotoArq").onchange = async () => { const a = $("#trFotoArq").files[0]; $("#trFotoArq").value = ""; if (!a) return; const r = await fotoDe(a); if (!r) return; NV.foto = r; avatar($("#trNovaFoto"), {foto: NV.foto}); $("#trTirarFoto").hidden = false; };
 $("#trTirarFoto").onclick = () => { NV.foto = ""; $("#trNovaFoto").textContent = "？"; $("#trTirarFoto").hidden = true; };
 async function acao(b, fn) { b.disabled = true; try { await fn(); } catch (e) { toast(e.message); } b.disabled = false; atualizar(); }
 $("#trIniciar").onclick = () => acao($("#trIniciar"), async () => {
@@ -1004,6 +1132,48 @@ $("#dsLimpar").onclick = () => { if (confirm("Apagar todas as frases de treino?"
 $("#dsEnviar").onclick = () => acao($("#dsEnviar"), async () => { const f = $("#dsZip").files[0]; if (!f) throw new Error("Escolha o zip primeiro"); const fd = new FormData(); fd.append("arquivo", f); await api("/dataset/zip", {body: fd}); toast("Frases recebidas"); });
 $("#dsBaixar").onclick = () => acao($("#dsBaixar"), async () => baixar(await api("/dataset/baixar", {blob: true}), "frases_treino.zip"));
 $("#limparErros").onclick = () => acao($("#limparErros"), () => api("/erros/limpar", {body: {}}));
+
+/* ---------- som: tratamento da voz ---------- */
+const SOM = {fonte: null, nomeFonte: "", url: null};
+const SOMC = [["sLata", "lata", v => v + " dB"], ["sLataHz", "lataHz", v => (v / 1000).toFixed(2) + " kHz"], ["sSss", "sss", v => v ? v : "desligado"],
+  ["sBrilho", "brilho", v => v + " dB"], ["sCorte", "corte", v => (v / 1000).toFixed(1) + " kHz"], ["sCalor", "calor", v => "+" + v + " dB"],
+  ["sGrave", "grave", v => v + " Hz"], ["sQuente", "quente", v => v ? v + "%" : "nada"], ["sSala", "sala", v => v ? v + "%" : "nada"], ["sComp", "comp", v => v + ":1"]];
+const somAjustes = () => { const a = {ligado: $("#somLigado").checked}; SOMC.forEach(([id, k]) => a[k] = +$("#" + id).value); return a; };
+function somMostrar(a) {
+  $("#somLigado").checked = a.ligado !== false;
+  SOMC.forEach(([id, k, fmt]) => { $("#" + id).value = a[k]; $("#" + id.replace(/^s/, "v")).textContent = fmt(+a[k]); });
+  const P = window.TamakiSom ? TamakiSom.PRESETS : {};
+  document.querySelectorAll("#somPresets .btn").forEach(b => { const p = P[b.dataset.p]; b.setAttribute("aria-pressed", !!p &amp;&amp; Object.keys(p).every(k => p[k] == a[k])); });
+}
+function somIniciar() {
+  if (!window.TamakiSom) { $("#somMsg").textContent = "O arquivo voz/polir.js não carregou."; return; }
+  $("#somPresets").innerHTML = Object.keys(TamakiSom.PRESETS).map(n => `&lt;button class="btn" data-p="${esc(n)}">${esc(n)}&lt;/button>`).join("");
+  $("#somPresets").querySelectorAll(".btn").forEach(b => b.onclick = () => somMostrar({...TamakiSom.PRESETS[b.dataset.p]}));
+  SOMC.forEach(([id]) => $("#" + id).oninput = () => somMostrar(somAjustes()));
+  $("#somLigado").onchange = () => somMostrar(somAjustes());
+  somMostrar(TamakiSom.ler());
+}
+function somListaFalas() {
+  const sel = $("#somFala"), atual = sel.value;
+  sel.innerHTML = '&lt;option value="">Escolha uma fala…&lt;/option>' + FALAS.slice().reverse().slice(0, 30).map(f => `&lt;option value="${esc(f.id)}">${esc(f.nome || f.texto)}&lt;/option>`).join("");
+  if (FALAS.find(f => f.id === atual)) sel.value = atual; else if (!SOM.fonte &amp;&amp; FALAS.length) sel.value = FALAS[FALAS.length - 1].id;
+}
+function somFonte() {
+  if (SOM.fonte) return SOM.fonte;
+  const f = FALAS.find(x => x.id === $("#somFala").value);
+  return f ? f.original : null;
+}
+function somTocar(b) { const el = $("#somAudio"); if (SOM.url) URL.revokeObjectURL(SOM.url); SOM.url = URL.createObjectURL(b); el.src = SOM.url; el.hidden = false; el.play().catch(() => {}); }
+$("#somFala").onchange = () => { SOM.fonte = null; $("#somArqNome").textContent = ""; };
+$("#somArqBtn").onclick = () => $("#somArq").click();
+$("#somArq").onchange = () => { const f = $("#somArq").files[0]; $("#somArq").value = ""; if (!f) return; SOM.fonte = f; $("#somFala").value = ""; $("#somArqNome").textContent = "Testando com: " + f.name; };
+$("#somOrig").onclick = () => { const b = somFonte(); if (!b) return toast("Escolha uma fala ou um áudio para testar"); somTocar(b); };
+$("#somTrat").onclick = async () => { const b = somFonte(); if (!b) return toast("Escolha uma fala ou um áudio para testar"); $("#somMsg").textContent = "Tratando…"; somTocar(await TamakiSom.polir(b, somAjustes())); $("#somMsg").textContent = ""; };
+$("#somBaixar").onclick = async () => { const b = somFonte(); if (!b) return toast("Escolha uma fala ou um áudio para testar"); baixar(await TamakiSom.polir(b, somAjustes()), "fala-tratada.wav"); };
+$("#somSalvar").onclick = () => { const ok = TamakiSom.salvar(somAjustes()); $("#somMsg").textContent = ok ? "Salvo. As próximas falas (aqui e na linha de produção) saem com esse som." : "Não consegui salvar no aparelho."; };
+$("#somPadrao").onclick = () => somMostrar({...TamakiSom.PADRAO});
+document.querySelector('nav button[data-aba="som"]').addEventListener("click", somListaFalas);
+somIniciar();
 
 /* ---------- começar ---------- */
 CARTOES.todas().then(cs => { (cs || []).forEach(c => S.cartoes[c.id] = c); desenharVozes(); }).catch(() => desenharVozes());

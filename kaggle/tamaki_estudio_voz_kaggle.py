@@ -191,7 +191,7 @@ def migrar():
             v["treinada"] = os.path.exists(arq_t3(vid))
         gravar_vozes(vozes)
         if (CONF.get("ativa") not in vozes and CONF.get("ativa") != "padrao") or (not CONF.get("v2") and vozes):
-            CONF["ativa"] = max(vozes, key=lambda k: vozes[k]["atualizado"]) if vozes else "padrao"
+            CONF["ativa"] = voz_base(vozes) or (max(vozes, key=lambda k: vozes[k]["atualizado"]) if vozes else "padrao")
         CONF["v2"] = True; gravar_cfg()
         if os.path.exists(DSINFO) is False and contar() and vozes:
             json.dump({"voz": CONF["ativa"]}, open(DSINFO, "w"))
@@ -199,6 +199,18 @@ def migrar():
             log(f"Vozes salvas: {', '.join(v['nome'] for v in vozes.values())}")
     except Exception as e:
         erro("organizar as vozes salvas", e)
+
+def voz_base(vozes=None):
+    """Voz que entra sozinha (a Tamaki Shion): a escolhida em ⭐ ou, sem escolha, a que tem "Tamaki Shion" no nome."""
+    vozes = ler_vozes() if vozes is None else vozes
+    if CONF.get("base") in vozes:
+        return CONF["base"]
+    simples = lambda t: unicodedata.normalize("NFD", t or "").encode("ascii", "ignore").decode().lower()
+    achadas = [k for k, v in vozes.items() if "tamaki shion" in simples(v.get("nome"))]
+    if not achadas:
+        return None
+    exatas = [k for k in achadas if simples(vozes[k].get("nome")).strip() == "tamaki shion"]
+    return min(exatas or achadas, key=lambda k: vozes[k].get("criado", 0))
 
 def lista_vozes(fotos=False):
     vozes = ler_vozes()
@@ -605,7 +617,8 @@ def preparar_vozes():
         except Exception as e:
             erro(f"preparar a voz {vid}", e)
     try:
-        aplicar_voz(CONF["ativa"] if CONF["ativa"] == "padrao" or CONF["ativa"] in ler_vozes() else "padrao")
+        vid = CONF["ativa"] if CONF["ativa"] in ler_vozes() else None
+        aplicar_voz(vid or voz_base() or "padrao")   # sem voz escolhida, fala com a Tamaki Shion
         log("Voz em uso: " + nome_voz(CONF["ativa"]))
     except Exception as e:
         erro("pôr a voz em uso", e)
@@ -1238,7 +1251,7 @@ def status():
     dv = voz_do_dataset()
     return {"ok": True, "versao": 7, "ouvinte": "erro: " + E2V["erro"] if E2V["erro"] else ("pronto" if E2V["m"] else "desligado"), "coraa": CO, "fim_em": int(FIM - time.time()), "nuvem": NUVEM["estado"], "conf": CONF, "cache": CACHE["estado"],
             "motor": {"estado": W["estado"], "msg": W["msg"], "pack": info.get("pack", ""), "aviso": info.get("aviso", "")},
-            "ativa": CONF["ativa"], "vozes": lista_vozes(), "vozes_rev": VREV[0], "tarefa": TAREFA["msg"],
+            "ativa": CONF["ativa"], "base": voz_base(), "vozes": lista_vozes(), "vozes_rev": VREV[0], "tarefa": TAREFA["msg"],
             "design": {"rodando": VD["rodando"], "n": len(VD["versoes"]), "msg": VD["msg"], "texto": VD["texto"]},
             "dataset": {"feitas": contar(), "total": int(CONF["quantidade"]), "rodando": D["rodando"], "msg": D["msg"],
                         "descartadas": D["descartadas"], "ultima": D["ultima"], "amostra": D["amostra"],
@@ -1262,7 +1275,7 @@ async def config(request: Request):
 # ----- vozes salvas -----
 @app.get("/vozes")
 def vozes_get():
-    return {"ativa": CONF["ativa"], "rev": VREV[0], "vozes": lista_vozes(fotos=True)}
+    return {"ativa": CONF["ativa"], "base": voz_base(), "rev": VREV[0], "vozes": lista_vozes(fotos=True)}
 
 def criar_voz(origem, texto, nome, foto):
     precisa_motor(); ocupado_emocoes()
@@ -1306,6 +1319,15 @@ def vozes_usar(corpo: dict = Body(...)):
     log("Voz em uso: " + nome_voz(CONF["ativa"]))
     return {"ok": True}
 
+@app.post("/vozes/base")
+def vozes_base(corpo: dict = Body(...)):
+    vid = str(corpo.get("id", ""))
+    if vid not in ler_vozes():
+        return falha("essa voz não existe", 404)
+    CONF["base"] = vid; gravar_cfg()
+    log("Voz base: " + nome_voz(vid))
+    return {"ok": True}
+
 @app.post("/vozes/editar")
 def vozes_editar(corpo: dict = Body(...)):
     vid = str(corpo.get("id", ""))
@@ -1338,8 +1360,10 @@ def vozes_apagar(corpo: dict = Body(...)):
         if vid not in vozes:
             return falha("essa voz não existe", 404)
         vozes.pop(vid); gravar_vozes(vozes)
+    if CONF.get("base") == vid:
+        CONF.pop("base"); gravar_cfg()
     if CONF["ativa"] == vid and W["estado"] == "pronto":
-        aplicar_voz("padrao")
+        aplicar_voz(voz_base() or "padrao")
     for arq in [arq_t3(vid), arq_ref(vid), arq_conds(vid)] + glob.glob(f"{REFS}/{vid}__*"):
         if os.path.exists(arq):
             os.remove(arq)
