@@ -138,9 +138,123 @@
         bc.postMessage(Object.assign({tipo: "gravar", para: pa.id, de: eu}, dados)); });
     } finally { bc.close(); }
   }
+  /* ---------- Efeitos (sons) e Motions de cada fala ----------
+     No roteiro do Claude (link #roteiro=, Roteiros prontos ou resposta do Estúdio):
+       "sons":    [{"som": "whoosh", "fala": 3, "atraso": 0, "vol": .8, "tom": 0}]       → aba 🎧 Efeitos (nomes de efeitos.html)
+       "motions": [{"papel": "impacto", "texto": "POÇÃO!", "sub": "", "dur": 2, "fala": 5, "atraso": .5, "lugar": "jogo"}] → aba ✨ Motion
+     fala = número da fala (1 = primeira). lugar: "jogo" (por cima da tela do jogo, embaixo) ou "tela" (a tela toda); fala em [close] = tela. */
+  const iframeDe = (src, visivel) => new Promise((ok, no) => { const f = document.createElement("iframe"); f.title = "Linha de produção";
+    f.style.cssText = visivel ? "position:fixed;right:8px;bottom:8px;width:192px;height:108px;border:2px solid #f2b51d;border-radius:8px;z-index:99999;background:#111" : "position:fixed;left:-9999px;top:0;width:320px;height:240px;border:0";
+    const t = setTimeout(() => no(new Error("a página não abriu")), 30000); f.onload = () => { clearTimeout(t); ok(f); }; f.src = src; document.body.appendChild(f); });
+  async function gerarSons(sons, linhas, pasta, titulo, aviso) {
+    const out = []; if (!sons.length) return out; let f = null;
+    try {
+      aviso(`🎧 Criando ${sons.length} sons na aba Efeitos…`);
+      f = await iframeDe("efeitos.html?v=" + Date.now().toString(36), false);
+      for (let i = 0; i < 50 && !f.contentWindow.TamakiSom; i++) await espera(100);
+      if (!f.contentWindow.TamakiSom) throw new Error("a aba Efeitos não respondeu");
+      for (const x of sons) { const k = Math.round(+x.fala || 0) - 1; if (!linhas[k]) continue;
+        try { const r = await f.contentWindow.TamakiSom(x.som, {dur: +x.duracao || 1, tom: +x.tom || 0, vol: .9, sem: +x.variacao || 1});
+          const id = await guardar(r.blob, {origem: "efeitos", tipo: "audio", mime: "audio/wav", nome: `${titulo} · som ${r.nome} (fala ${k + 1})`, nomeManual: 1, pasta: pasta.id, texto: "", ordem: k});
+          out.push({bib: id, k, atraso: +x.atraso || 0, vol: Math.min(1.5, Math.max(0, x.vol != null ? +x.vol : .7))});
+        } catch (e) { aviso(`⚠ Som “${x.som}”: ${e.message}`); } }
+    } catch (e) { aviso(`⚠ Sem os sons (${e.message}).`); }
+    finally { if (f) f.remove(); }
+    return out;
+  }
+  // receitas da estética padrão e das estéticas instaladas (copiado do estudio.html › resolverMotion: ao mudar lá, mude aqui)
+  const PADRAO = {titulo: [{tipo: "intro", texto: "{texto}", sub: "{sub}", tam: 10, y: 17, anim: "pop"}],
+    impacto: [{tipo: "texto", texto: "{texto}", fonte: "bebas", tam: 14, y: 17, anim: "pop", cor: "#ffffff", cor2: "#151515"}],
+    personagem: [{tipo: "faixa", texto: "{texto}", sub: "{sub}", tam: 6, x: 6, y: 74, cor: "#151515", cor2: "#d6a400"}],
+    nome: [{tipo: "faixa", texto: "{texto}", sub: "{sub}", tam: 6, x: 6, y: 74, cor: "#151515", cor2: "#d6a400"}],
+    aviso: [{tipo: "texto", texto: "{texto}", fonte: "bebas", tam: 11, y: 17, anim: "pop", cor: "#ffffff", cor2: "#c2412d"}],
+    batalha: [{tipo: "texto", texto: "{texto|BATALHA!}", fonte: "bebas", tam: 14, y: 17, anim: "pop", cor: "#ffffff", cor2: "#c2412d"}],
+    vida: [{tipo: "texto", texto: "{texto}", fonte: "bebas", tam: 10, y: 17, anim: "pop", cor: "#ffffff", cor2: "#151515"}],
+    captura: [{tipo: "texto", texto: "{texto|Conseguiu!}", fonte: "bebas", tam: 12, y: 17, anim: "pop", cor: "#ffffff", cor2: "#2e8c83"}],
+    fala: [{tipo: "faixa", texto: "{texto}", sub: "{sub}", tam: 5, x: 6, y: 78, cor: "#151515", cor2: "#ffffff"}],
+    transicao: [{tipo: "texto", texto: "{texto}", fonte: "bebas", tam: 12, y: 50, anim: "pop", cor: "#ffffff", cor2: "#151515"}],
+    final: [{tipo: "intro", texto: "{texto}", sub: "{sub}", tam: 9, y: 17, anim: "pop"}, {tipo: "inscreva", tam: 7, x: 50, y: 84, ini: .5}]};
+  const preencher = (v, m) => { if (typeof v !== "string") return v; const so = v.match(/^\{(\w+)(?:\|([^}]*))?\}$/);
+    if (so) { const x = m[so[1]]; return x === undefined || x === "" ? (so[2] !== undefined ? so[2] : "") : x; }
+    return v.replace(/\{(\w+)(?:\|([^}]*))?\}/g, (_, k, d) => { const x = m[k]; return x === undefined || x === "" ? (d || "") : String(x); }); };
+  function itensMotion(m, est) {
+    if (Array.isArray(m.itens) && m.itens.length && !m.papel) return m.itens;
+    const papel = m.papel || "impacto", rec = ((est && est.receitas) || {})[papel] || PADRAO[papel] || PADRAO.impacto, dur = +m.dur || 3;
+    return rec.map(t => { const it = {}; for (const [k, v] of Object.entries(t)) it[k] = preencher(v, m);
+      if (it.ini == null) it.ini = 0; if (it.dur == null) it.dur = Math.max(.3, dur - (+it.ini || 0));
+      for (const k of ["x", "y", "tam", "cor", "cor2", "img", "lado"]) if (m[k] !== undefined && t[k] === undefined) it[k] = m[k];
+      return it; });
+  }
+  // a aba Motion num modo que só grava (mesmos remendos do estudio.html › abrirMotionRender)
+  const RENDER_JS = `if (RENDER) {
+  const st = document.createElement("style");
+  st.textContent = "body.render>*{display:none!important}body.render>#cv{display:block!important;position:fixed;inset:0;width:100%!important;height:100%!important;object-fit:contain;background:#111}";
+  document.head.appendChild(st); document.body.appendChild(cv); document.body.classList.add("render");
+  addEventListener("message", async e => {
+    const d = e.data || {};
+    if (d.tipo === "motion-plugin") { try { new Function("Motion", d.codigo)(Motion); } catch (err) {} return; }
+    if (d.tipo !== "motion-render") return;
+    try {
+      if (gravando) throw new Error("já estou gravando outro");
+      const pr = d.proj || {}; parar(); audioBuf = null; editTraj = null;
+      P = {fmt: pr.fmt == "9:16" ? "9:16" : "16:9", dur: Math.max(.5, Math.min(60, +pr.dur || 3)), bg: "transp", itens: [], sel: null, zoom: 1, ima: 0, loop: 0};
+      for (const x of (pr.itens || [])) {
+        const def = TIPOS[x && x.tipo]; if (!def) continue;
+        const it = Object.assign({x: 50, y: 50, anim: "fade", saida: "fade", cont: "nenhum", te: .5, ts: .35, tam: 6}, copia(def.padrao || {}), copia(x), {id: uid()});
+        it.ini = Math.max(0, Math.min(P.dur - .2, +it.ini || 0)); it.dur = Math.max(.2, Math.min(P.dur - it.ini, +it.dur || P.dur)); P.itens.push(it);
+      }
+      if (!P.itens.length) throw new Error("nenhum tipo de motion conhecido");
+      tamanho();
+      if (document.fonts) { await Promise.all(P.itens.map(it => document.fonts.load(fnt(it.fonte || "redonda", 40)).catch(() => {}))); await document.fonts.ready; }
+      T = 0; sujo = true; await new Promise(r => setTimeout(r, 400));
+      jobId = d.id; gravar();
+      if (!gravando) throw new Error("este navegador não grava vídeo");
+    } catch (err) { parent.postMessage({tipo: "motion-erro", id: d.id, msg: err.message}, "*"); }
+  });
+  parent.postMessage({tipo: "motion-pronta"}, "*");
+}`;
+  async function abrirMotion() {
+    let src = await (await fetch("motion.html?v=" + Date.now().toString(36), {cache: "no-store"})).text();
+    if (src.includes("const RENDER = new URLSearchParams")) src = src.replace('const RENDER = new URLSearchParams(location.search).has("render");', "const RENDER = true;");
+    else for (const [a, b] of [['const KEY = "motion-proj", PLUG = "motion-plugins", FPS = 30;', 'const KEY = "motion-proj", PLUG = "motion-plugins", FPS = 30;\nconst RENDER = true; let jobId = null;'],
+      ["function salvar(){ clearTimeout(tm);", "function salvar(){ if (RENDER) return; clearTimeout(tm);"],
+      ['rec.onstop = () => { baixar(new Blob(partes, {type: "video/webm"}), "motion-tamaki.webm"); gravando = false; rec = null; toast("Vídeo pronto"); };', 'rec.onstop = () => { const b = new Blob(partes, {type: "video/webm"}); gravando = false; rec = null; parent.postMessage({tipo: "motion-feito", id: jobId, blob: b}, "*"); };'],
+      ["try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.itens)) P = Object.assign(P, s); } catch (e) {}", ""],
+      ['const a = await dbGet("audio"); if (a) usarAudio(a, false);', ""],
+      ["window.Motion = Motion;\n})();", RENDER_JS + "\nwindow.Motion = Motion;\n})();"]]) { if (!src.includes(a)) throw new Error("o motion.html mudou e eu não reconheci um trecho"); src = src.replace(a, b); }
+    src = src.replace("<head>", `<head><base href="${new URL(".", location.href).href}">`);
+    // escuta antes de abrir: o "motion-pronta" chega durante o carregamento
+    let h = null; const f = await new Promise((ok, no) => { const t = setTimeout(() => { removeEventListener("message", h); no(new Error("a aba Motion não respondeu")); }, 30000);
+      h = e => { if (e.source === fr.contentWindow && (e.data || {}).tipo === "motion-pronta") { clearTimeout(t); removeEventListener("message", h); ok(fr); } }; addEventListener("message", h);
+      const fr = document.createElement("iframe"); fr.title = "Gerando motion"; fr.style.cssText = "position:fixed;right:8px;bottom:8px;width:192px;height:108px;border:2px solid #f2b51d;border-radius:8px;z-index:99999;background:#111";
+      fr.src = URL.createObjectURL(new Blob([src], {type: "text/html"})); document.body.appendChild(fr); });
+    return f;
+  }
+  function gravarMotion(f, proj) { const id = "j" + Math.random().toString(36).slice(2);
+    return new Promise((ok, no) => { const fim = () => { clearTimeout(t); removeEventListener("message", h); }, t = setTimeout(() => { fim(); no(new Error("demorou demais")); }, (proj.dur + 30) * 1000);
+      const h = e => { const d = e.data || {}; if (e.source !== f.contentWindow || d.id !== id) return; fim(); d.tipo === "motion-feito" ? ok(d.blob) : no(new Error(d.msg || "erro")); };
+      addEventListener("message", h); f.contentWindow.postMessage({tipo: "motion-render", id, proj}, "*"); }); }
+  async function gerarMotions(motions, linhas, pasta, titulo, estId, aviso) {
+    const out = []; if (!motions.length) return out; let f = null;
+    const est = (lerJ("tamaki-dlc", []) || []).find(d => d.ativo && d.id === (estId || lerJ("tamaki-estetica-ultima", "padrao"))) || null;
+    try {
+      f = await abrirMotion();
+      if (est && est.codigo) { f.contentWindow.postMessage({tipo: "motion-plugin", codigo: est.codigo}, "*"); await espera(150); }
+      for (const [i, m] of motions.entries()) {
+        let k = Math.round(+m.fala || 0) - 1; if (!(k >= 0)) k = m.papel === "final" ? linhas.length - 1 : 0; if (!linhas[k]) continue;
+        const tela = m.lugar === "tela" || linhas[k].close, dur = Math.max(.5, Math.min(12, +m.dur || 2.5));
+        aviso(`✨ Motion ${i + 1} de ${motions.length}: ${m.texto || m.nome || m.papel || ""}${est ? " (" + est.nome + ")" : ""}`);
+        try { const blob = await gravarMotion(f, {fmt: tela ? "9:16" : "16:9", dur, itens: itensMotion(m, est)});
+          const id = await guardar(blob, {origem: "claude", tipo: "video", mime: "video/webm", fundo: "verde", dur, nome: `${titulo} · motion ${m.nome || m.texto || m.papel} (fala ${k + 1})`.slice(0, 90), nomeManual: 1, pasta: pasta.id, texto: String(m.onde || ""), ordem: k});
+          out.push({bib: id, k, atraso: +m.atraso || 0, tela, papel: m.papel || ""});
+        } catch (e) { aviso(`⚠ Motion “${m.texto || m.nome || i + 1}”: ${e.message}`); } }
+    } catch (e) { aviso(`⚠ Sem os motions (${e.message}).`); }
+    finally { if (f) { try { URL.revokeObjectURL(f.src); } catch (e) {} f.remove(); } }
+    return out;
+  }
   let rodando = false, rodandoDesde = 0;
   async function produzir(nota, aviso0) {
-    const ETAPA = {"🔌": "voz", "🎙": "falas", "🎭": "palco", "🎞": "editor", "✓": "pronto"};
+    const ETAPA = {"🔌": "voz", "🎙": "falas", "🎧": "efeitos", "✨": "motions", "🎭": "palco", "🎞": "editor", "✓": "pronto"};
     const aviso = t => { (aviso0 || (() => {}))(t); const e = Object.keys(ETAPA).find(k => t.startsWith(k));
       sinal(e ? ETAPA[e] : /^(Parei|Estúdio de voz desligado|O motor|O roteiro está vazio|As \d+ falas|Já estou)/.test(t) ? "erro" : "info", t); };
     sinal("recebido", `📥 Roteiro “${nota.titulo || "Roteiro"}” recebido na Escrita`);
@@ -167,17 +281,20 @@
       }
       // gameplay: o vídeo mais novo da pasta (de preferência do Emulador)
       const todos = await bib("readonly", s => s.getAll()), vids = todos.filter(it => it.pasta === pasta.id && it.tipo === "video" && it.blob).sort((a, b) => (b.origem === "emulador") - (a.origem === "emulador") || b.criado - a.criado);
+      // efeitos e motions que o roteiro pede (cada um no começo da fala dele)
+      const sons = await gerarSons(Array.isArray(nota.sons) ? nota.sons : [], linhas, pasta, nota.titulo || "Roteiro", aviso);
+      const mots = await gerarMotions(Array.isArray(nota.motions) ? nota.motions : [], linhas, pasta, nota.titulo || "Roteiro", nota.estetica, aviso);
       // Palco: a Tamaki falando em cima (o texto vai na caixa do Editor, então o balão do Palco fica desligado)
       const pausas = linhas.map(l => (l.tom || {}).pausa ?? .3);
       let durTot = 0; for (const id of ids) { const it = await bib("readonly", s => s.get(id)); try { const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); durTot += (await c.decodeAudioData(await it.blob.arrayBuffer())).duration; } catch (e) { durTot += 4; } }
       sinal("palco", "🎭 Abrindo o Palco…");
       const pr = await palco({ids, textos: linhas.map(l => l.texto), emos: linhas.map(l => l.pose || l.emo || ""), quems: linhas.map(l => l.quem || ""), pausas, ini: .2, semBalao: true, titulo: nota.titulo, pasta: pasta.id, duracao: durTot + pausas.reduce((a, b) => a + b, 0)}, aviso);
       if (pr.erro) aviso(`⚠ Sem a cena do Palco (${pr.erro}). Monto só com o jogo.`);
-      const r = await editor({palco: pr.id || null, palcoDur: pr.dur || null, layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null}, aviso);
+      const r = await editor({palco: pr.id || null, palcoDur: pr.dur || null, layout: "palco", pausasFinais: pausas, titulo: nota.titulo || "", final: nota.final || "", legendas: linhas.map(l => l.legenda || l.texto), emos: linhas.map(l => l.emo), tons: linhas.map(l => l.tom || {}), falas: ids, pausas: linhas.map(l => (l.tom || {}).pausa ?? null), cenas: linhas.map(l => l.cena), closes: linhas.map(l => !!l.close), redes: nota.redes || "", sons, motions: mots, video: nota.video && todos.some(it => it.id === nota.video) ? nota.video : vids[0] ? vids[0].id : null}, aviso);
       const extra = semEmo.size ? ` · sem emoção treinada: ${[...semEmo].join(", ")}` : "";
       if (r.erro) return aviso(`As ${ids.length} falas estão na pasta “${pasta.nome}”, mas ${r.erro}.${extra}`);
       abrirAba("editor", false);
-      aviso(`✓ Vídeo montado no Editor: ${ids.length} falas${vids[0] || nota.video ? " + gameplay" : " (sem gameplay na pasta)"}, título e final.${extra}`);
+      aviso(`✓ Vídeo montado no Editor: ${ids.length} falas${mots.length ? ` + ${mots.length} motions` : ""}${sons.length ? ` + ${sons.length} sons` : ""}${vids[0] || nota.video ? " + gameplay" : " (sem gameplay na pasta)"}, título e final.${extra}`);
       gravaJ("tamaki-producao-feito", Object.assign(lerJ("tamaki-producao-feito", {}), {[nota.id]: assinatura(nota)}));
     } catch (e) { aviso("Parei: " + e.message); }
     finally { rodando = false; }
@@ -186,5 +303,5 @@
   const assinatura = n => { const s = (n.titulo || "") + "|" + linhasDe(n.html).map(l => l.linha).join("\n"); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
   const jaFeito = n => lerJ("tamaki-producao-feito", {})[n.id] === assinatura(n);
 
-  window.TamakiProducao = {produzir, linhasDe, tomDe, jaFeito, ocupado: () => rodando};
+  window.TamakiProducao = {produzir, linhasDe, tomDe, jaFeito, ocupado: () => rodando, gerarSons, gerarMotions};
 })();

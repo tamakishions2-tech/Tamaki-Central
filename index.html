@@ -901,6 +901,9 @@ aplicarLeitura();
 function abaVisivel(k){ if (ABAS[k] && !ABAS[k].arq) return k;
   if (k == "editor") return Object.keys(ABAS).find(x => !ABAS[x].arq && (/estudio\.html/.test(ABAS[x].src || "") || /edi[cç][aã]o|est[uú]dio/i.test(ABAS[x].n) && !/voz/i.test(ABAS[x].n))) || k;
   return k; }
+// o Estúdio (✦ Claude › resposta com roteiro) manda produzir: voz → Efeitos → Motions → Palco → Editor
+addEventListener("message", e => { const d = e.data || {}; if (e.origin !== location.origin || d.central !== "produzir" || !d.roteiro) return;
+  produzirRoteiro(d.roteiro, false).catch(er => prodSinal({etapa: "erro", texto: "⚠ Erro na Central: " + (er.message || er)})); });
 addEventListener("message", async e => { const d = e.data || {}; if (e.origin !== location.origin || d.central !== "abrir") return;
   // o Editor que o Tama usa pode estar dentro da Sala de edição (estudio.html): abre a sala e o Editor de dentro dela
   if (d.aba == "editor") { const k = abaVisivel("editor");
@@ -909,7 +912,7 @@ addEventListener("message", async e => { const d = e.data || {}; if (e.origin !=
   if (!d.fica) d.aba = abaVisivel(d.aba); if (!ABAS[d.aba]) return;
   if (d.fica) { if (!frames[d.aba]) srcDe(d.aba).then(s => frame(d.aba, s)); } else ir(d.aba); });
 /* ---------- 🎬 acompanhar a produção: barra no topo + janela com as etapas ---------- */
-const ETAPAS = [["recebido", "Roteiro recebido"], ["escrita", "Escrita salvou o roteiro"], ["voz", "Estúdio de voz ligado"], ["falas", "Falas geradas"], ["palco", "Palco gravando a Tamaki"], ["editor", "Editor montando"], ["pronto", "Vídeo pronto no Editor"]];
+const ETAPAS = [["recebido", "Roteiro recebido"], ["escrita", "Escrita salvou o roteiro"], ["voz", "Estúdio de voz ligado"], ["falas", "Falas geradas"], ["efeitos", "Sons da aba Efeitos"], ["motions", "Motions gerados"], ["palco", "Palco gravando a Tamaki"], ["editor", "Editor montando"], ["pronto", "Vídeo pronto no Editor"]];
 let PROD = lerJ("central-producao", {log: [], feito: {}, erro: false});
 const salvaProd = () => gravaJ("central-producao", {log: PROD.log.slice(-60), feito: PROD.feito, erro: PROD.erro, n: PROD.n, total: PROD.total, quando: PROD.quando});
 const hora = t => new Date(t).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
@@ -1013,7 +1016,7 @@ async function produzirRoteiro(r, jaConfirmou){
   prodSinal({etapa: "inicio"}); prodSinal({etapa: "recebido", texto: `📥 Roteiro “${r.titulo}” recebido · ${String(r.texto).split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).length} falas`});
   if (await cGet("o-escrita")) prodSinal({etapa: "info", texto: "⚠ A aba Escrita está usando um código guardado só neste aparelho. Se nada acontecer: segure a aba Escrita › ↺ Voltar ao original."});
   // guarda o roteiro na Escrita (sem esperar por ela) e a própria Central produz
-  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || ""};
+  const html = String(r.texto || "").split("\n").map(l => "<div>" + esc(l) + "</div>").join(""), nota = {id: "c" + Date.now().toString(36), titulo: String(r.titulo || "Roteiro"), html, video: r.video || null, final: r.final || "", redes: r.redes || "", motions: Array.isArray(r.motions) ? r.motions : [], sons: Array.isArray(r.sons) ? r.sons : [], estetica: r.estetica || ""};
   if (frames.escrita) { try { frames.escrita.contentWindow.postMessage({roteiroNovo: r, soSalvar: true}, location.origin); } catch (e) {} }
   else { try { const D = lerJ("kurogane:data", {}); D.notas = D.notas || []; if (!D.notas.some(n => n.pasta == "roteiros" && n.titulo == nota.titulo && n.html == html)) { D.notas.push({id: nota.id, titulo: nota.titulo, html, pasta: "roteiros", criado: Date.now(), editado: Date.now()}); gravaJ("kurogane:data", D); } } catch (e) {} }
   if (!window.TamakiProducao) return prodSinal({etapa: "erro", texto: "⚠ A linha de produção (producao.js) não carregou. Toque no ⟳ do navegador e tente de novo."});

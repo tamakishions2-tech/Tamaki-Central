@@ -263,6 +263,10 @@ function wav(buf){ // 16 bits, mono ou estéreo
 }
 function desenharOnda(buf){ const c = $("#onda"); if (!c) return; const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1; c.width = r.width * dpr; c.height = r.height * dpr; const x = c.getContext("2d"), d = buf.getChannelData(0), W = c.width, H = c.height, passo = Math.ceil(d.length / W);
   x.clearRect(0, 0, W, H); x.fillStyle = "#f2b51d"; for (let i = 0; i < W; i++) { let m = 0; for (let j = i * passo; j < (i + 1) * passo && j < d.length; j++) m = Math.max(m, Math.abs(d[j])); const h = Math.max(1, m * H * .9); x.fillRect(i, (H - h) / 2, 1, h); } }
+// a linha de produção (producao.js) pede sons por nome: TamakiSom("whoosh", {dur, tom, vol, sem}) → .wav
+window.TamakiSom = async (id, a) => { const s = SONS.find(x => x.id == id) || SONS.find(x => arquivo(x.nome) == arquivo(String(id || ""))); if (!s) throw new Error("som desconhecido: " + id);
+  return {blob: wav(await renderSom(s, Object.assign({dur: 1, tom: 0, vol: .9, sem: 1}, a || {}))), nome: s.nome}; };
+window.TamakiSonsLista = () => SONS.map(s => ({id: s.id, nome: s.nome, cat: s.cat, dur: s.dur}));
 const nomeSom = (s, a) => s.nome + (a.sem > 1 ? " (variação " + a.sem + ")" : "");
 function gradeSons(){
   $("#catSom").innerHTML = CATS_SOM.map(c => `<button data-cat="${esc(c)}" class="${c == catSom ? "on" : ""}">${esc(c)}</button>`).join("");
