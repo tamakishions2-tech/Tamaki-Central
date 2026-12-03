@@ -378,6 +378,7 @@ function vigiarArquivo(w, k){
 function fecharMenu(){ $("#menu").classList.add("hide"); $("#mais").setAttribute("aria-expanded", "false"); }
 async function ir(k){
   if (!ABAS[k] || ABAS[k].arq) k = visiveis()[0] || "reuniao";
+  if (k == abaPalco() && !ir.palco) { ir.palco = 1; if (await atualizarPalco(k)) return ir(k); }
   atual = k;
   document.querySelectorAll("#area>*").forEach(e => e.classList.add("hide"));
   document.querySelectorAll("#abas [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k == k));
@@ -1008,18 +1009,22 @@ $("#verProd").addEventListener("click", carregarSeries); $("#prod").addEventList
 /* a Central abre o Palco, injeta palco-gravar.js e manda gravar a cena com as falas */
 function abaPalco(){ const ks = Object.keys(ABAS).filter(k => !ABAS[k].arq && k != "palcoanim" && k != "reuniao");
   return ks.find(k => k == "palco") || ks.find(k => /^palco$/i.test(ABAS[k].n.trim())) || ks.find(k => /palco/i.test(ABAS[k].n) && !/anima/i.test(ABAS[k].n)) || "palco"; }
+/* a aba Palco com código guardado no aparelho e sem o gravador/realismo: oferece a versão do GitHub (mesma cena, mesmos PNGs: os dados ficam no aparelho) */
+const PALCO_MARCAS = ["__tamakiGravar", "__ninguem", "trocados", "REAL0"]; // __ninguem = entende [Kaoro_feliz]:; trocados = troca o ator e grava a voz junto; REAL0 = ✨ Realismo (sombra, luz, vida)
+async function atualizarPalco(k, porque){
+  const a = ABAS[k]; if (!a) return; const guardado = a.extra ? (a.extra.tipo == "html" ? await cGet("x-" + a.extra.id) : null) : await cGet("o-" + k);
+  if (!guardado || PALCO_MARCAS.every(m => guardado.includes(m))) return;
+  const ja = "palco-oferta-" + PALCO_MARCAS.length; if (!porque && sessionStorage.getItem(ja)) return; sessionStorage.setItem(ja, 1);
+  let novo = null; try { const r = await fetch("palco.html?v=" + Date.now(), {cache: "no-store"}); if (r.ok) novo = await r.text(); } catch (e) {}
+  if (novo && novo.includes("__tamakiGravar") && confirm(`Atualizar a aba ${a.n} para a versão nova?\n\nNela: gravador (troca o ator, ex.: Kaoro, e a voz no tempo) e ✨ Realismo (sombra do ator na cadeira, contorno aceso pela luz da cena, micro-movimentos e câmera viva).\n\nA cena, os PNGs e as configurações continuam. A versão antiga fica guardada no ↺ Desfazer.`)) {
+    if (a.extra) { await cPut("x-" + a.extra.id + "-antes", guardado); await cPut("x-" + a.extra.id, novo); } else { await cPut("o-" + k + "-antes", guardado); await cPut("o-" + k, novo); }
+    esqueceFrame(k); prodSinal({etapa: "info", texto: `Aba ${a.n} atualizada.`}); return true;
+  }
+}
 window.TamakiPalcoGravar = async dados => {
   const k = abaPalco(); if (!ABAS[k]) return {erro: "não achei a aba Palco"};
   prodSinal({etapa: "info", texto: `Abrindo a aba ${ABAS[k].n}…` + ((await cGet("o-" + k)) ? " (com código guardado no aparelho)" : "")});
-  // a aba Palco com código guardado no aparelho e sem o gravador: troca pela versão do GitHub (mesma cena, mesmos PNGs: os dados ficam no aparelho)
-  const a = ABAS[k], guardado = a.extra ? (a.extra.tipo == "html" ? await cGet("x-" + a.extra.id) : null) : await cGet("o-" + k);
-  if (guardado && (!guardado.includes("__tamakiGravar") || !guardado.includes("__ninguem") || !guardado.includes("trocados"))) { // __ninguem = entende [Kaoro_feliz]:; trocados = troca o ator (producao.ator, ex.: Kaoro) e grava a voz junto
-    let novo = null; try { const r = await fetch("palco.html?v=" + Date.now(), {cache: "no-store"}); if (r.ok) novo = await r.text(); } catch (e) {}
-    if (novo && novo.includes("__tamakiGravar") && confirm(`Atualizar a aba ${a.n} para a versão nova do gravador?\n\nSem ela o Palco não troca o ator (ex.: Kaoro no lugar da Tamaki) e a voz pode sair fora do tempo.\n\nA cena, os PNGs e as configurações continuam. A versão antiga fica guardada no ↺ Desfazer.`)) {
-      if (a.extra) { await cPut("x-" + a.extra.id + "-antes", guardado); await cPut("x-" + a.extra.id, novo); } else { await cPut("o-" + k + "-antes", guardado); await cPut("o-" + k, novo); }
-      esqueceFrame(k); prodSinal({etapa: "info", texto: `Aba ${a.n} atualizada com o gravador.`});
-    }
-  }
+  await atualizarPalco(k, "gravar");
   await ir(k); await prontos[k]; await new Promise(ok => setTimeout(ok, 2500)); // espera os PNGs da cena
   const f = frames[k]; let w, doc; try { w = f.contentWindow; doc = f.contentDocument; } catch (e) { return {erro: "não consigo entrar na aba Palco"}; }
   if (!w.__tamakiGravar) { try { const t = await (await fetch("palco-gravar.js?v=" + Date.now(), {cache: "no-store"})).text(); const sc = doc.createElement("script"); sc.textContent = t; doc.body.appendChild(sc); } catch (e) { return {erro: "não baixei o gravador do Palco"}; } }

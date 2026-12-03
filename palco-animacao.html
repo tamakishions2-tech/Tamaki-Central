@@ -233,6 +233,10 @@ textarea{resize:vertical;min-height:70px}
         <div class="row"><label>Troca da boca</label><input type="range" data-k="flapMs" min="60" max="300" step="10"><output data-for="flapMs"></output></div>
         <p class="hint">Usado quando existe a pose Falando 2: alterna entre as duas bocas nesse ritmo.</p>
 
+        <h2>Vida</h2>
+        <label class="check"><input type="checkbox" data-k="vida"> ✨ Micro-movimentos (nunca fica congelada, abaixa um tiquinho antes do pulinho, acena com a cabeça na fala)</label>
+        <p class="hint">Como os PNGtubers profissionais: movimentos bem pequenos e fora de compasso deixam a personagem viva. No Palco, a força fica em Efeitos › ✨ Realismo.</p>
+
         <h2>Olhos</h2>
         <div class="row"><label>Piscar a cada</label><input type="range" data-k="blinkEvery" min="1.5" max="10" step="0.5"><output data-for="blinkEvery"></output></div>
       </div>
@@ -397,7 +401,7 @@ const DEFAULTS = {
   idleStyle:'respirar', idleAmt:1, idleSpd:1,
   talkStyle:'pulinho', talkAmt:1, talkSpd:1,
   swap:'corte', fadeMs:90, pop:true, popAmt:1, holdMs:160, flapMs:120,
-  blinkEvery:4, size:1, x:640, y:720,
+  blinkEvery:4, vida:true, size:1, x:640, y:720,
   bgMode:'cor', bgColor:'#2a2440',
   gain:3, thresh:0.14, rate:1, pitch:1.1, voice:'',
   caption:true, actAmt:1, preset:'classico', partes:[], rosto:[], emocoes:[], emoAuto:true,
@@ -1443,6 +1447,7 @@ $('#recBtn').onclick = () => {
 
 /* ---------- Motor de animação ---------- */
 const spring = {x:0, v:0};
+let antecipa = 0;
 function kickPop(f){ spring.v += f * 3.2 * (S.popAmt || 1); }
 
 let last = performance.now(), t = 0, ph = 0;
@@ -1475,7 +1480,8 @@ function tick(now){
   mouthOpen = (src === 'tts') ? loud : (now - lastMouth < S.holdMs);
   const wasSpeaking = speaking;
   speaking = src === 'tts' || src === 'manual' || (now - lastLoud < S.holdMs + 350);
-  if (speaking && !wasSpeaking && S.pop) kickPop(1);
+  if (speaking && !wasSpeaking && S.pop){ if (S.vida !== false){ kickPop(-.45); antecipa = now + 70; } else kickPop(1); }
+  if (antecipa && now > antecipa){ antecipa = 0; kickPop(1.15); }
   if (!speaking && wasSpeaking && S.pop) kickPop(-.35);
   talkAmt += ((speaking ? 1 : 0) - talkAmt) * Math.min(1, dt * 10);
   const fadeRate = S.swap === 'suave' ? dt / (S.fadeMs / 1000) : 1;
@@ -1509,6 +1515,10 @@ function tick(now){
     case 'voz': ty -= 34*tA*level; sy += .05*tA*level; sx -= .025*tA*level; break;
     case 'inclinar': rot += 4.5*tA*Math.sin(ph*.45); ty -= 6*tA*bw; break;
     case 'tremer': tx += (Math.random()-.5)*7*tA*(.4+level); ty += (Math.random()-.5)*5*tA*(.4+level) - 4*tA*bw; break;
+  }
+  if (S.vida !== false){ // vida: senos fora de compasso + aceno de cabeça na fala
+    rot += .55*Math.sin(t*.23 + 1.3) + .3*Math.sin(t*.41 + 4); tx += 2.6*Math.sin(t*.17) + 1.1*Math.sin(t*.53 + 2); ty += 1.4*Math.sin(t*.29 + .7);
+    rot += 1.3*tA*Math.sin(ph*.5); ty -= 7*tA*Math.max(0, level - .55);
   }
   sy += spring.x * .5; sx -= spring.x * .28;
 
