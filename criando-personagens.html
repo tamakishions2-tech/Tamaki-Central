@@ -75,7 +75,7 @@ dialog::backdrop{background:#0009}
 </div>
 <dialog id="dMeus"><h3 style="margin:0">⭐ Meus personagens</h3><div class="salvos" id="salvos"></div><div class="lin"><button class="bt" data-fecha>Fechar</button></div></dialog>
 <dialog id="dAtor"><h3 style="margin:0 0 8px">🎭 Virar ator do Palco</h3>
-  <p class="dica">Cria (ou atualiza) um ator na aba Palco Animação com as 5 poses: parada, falando, falando 2, piscando e falando piscando. A boca usa a versão "falando" da peça e os olhos a versão "piscando", quando o kit tem.</p>
+  <p class="dica">Cria (ou atualiza) um ator na aba Palco Animação com as 5 poses: parada, falando, falando 2, piscando e falando piscando. A boca usa a versão "falando" da peça e os olhos a versão "piscando", quando o kit tem. No kit com expressões, cada expressão vira um sentimento do ator (feliz, bravo, triste, surpreso), que o roteiro troca sozinho.</p>
   <label class="dica">Nome do ator<br><input id="atNome" style="width:100%;padding:8px;border-radius:10px;border:1px solid var(--li);background:var(--pn2)"></label>
   <label class="chk"><input type="checkbox" id="atFundo" checked> Sem o fundo (só a personagem)</label>
   <div class="lin"><button class="bt pri" id="atOk">🎭 Criar ator</button><button class="bt" data-fecha>Cancelar</button></div></dialog>
@@ -108,7 +108,11 @@ function img(url){
   const i = new Image(); i.decoding = "async"; i.src = url; const p = new Promise(ok => { i.onload = () => ok(i); i.onerror = () => ok(null); });
   const o = {i, p, ok: false}; p.then(r => { o.ok = !!r; desenhar(); painel(true); }); IMG.set(url, o); return o;
 }
-const url = f => f.startsWith("blob:") || f.startsWith("data:") ? f : BASE + f;
+const url = f => { f = typeof f == "object" ? f.a : f; return f.startsWith("blob:") || f.startsWith("data:") ? f : BASE + f; };
+// arquivo do kit: "x.png" (do tamanho da tela) ou {a: "x.webp", x, y} (recortado, com a posição na tela)
+function lugar(f, o, k, w, h){ return typeof f == "object" && f.x != null ? [f.x * k, f.y * k, (o.i.naturalWidth || o.i.width) * k, (o.i.naturalHeight || o.i.height) * k] : [0, 0, w, h]; }
+// cabeça com expressões: a parte "Expressão" (de: "cabeca") escolhe qual versão da cabeça entra
+function versao(pt, it){ if (!it || !it.expressoes) return it; const ex = KIT.partes.find(q => q.de == pt.id), e = ex ? sel(ex.id).item : null; return it.expressoes[e] || it.expressoes.normal || Object.values(it.expressoes)[0]; }
 const camadaDe = parte => { for (const it of parte.itens || []) for (const k in it.partes) return k; return KIT.camadas[KIT.camadas.length - 1]; };
 
 /* ---------- carregar kit ---------- */
@@ -130,7 +134,8 @@ async function abrirKit(item){
   const guardado = lerJ("cp-atual:" + KIT.id, null);
   ESC = guardado || padrao(); hist = []; fut = []; travas = {};
   aba = KIT.partes[0].id; abas(); painel(); desenhar();
-  for (const p of KIT.partes) for (const it of p.itens) for (const f of Object.values(it.partes)) if (f) img(url(f)); // pré-carrega
+  const todos = it => [it, ...Object.values(it.expressoes || {})]; // pré-carrega só o que aparece de cara (o resto carrega ao tocar)
+  for (const p of KIT.partes) for (const it of p.itens) for (const v of todos(it).slice(0, 2)) for (const f of Object.values(v.partes || {})) if (f) img(url(f));
 }
 function padrao(){
   const e = {}; for (const p of KIT.partes) { const it = p.inicio !== undefined ? p.inicio : (p.itens[0] || {}).id ?? null;
@@ -159,12 +164,15 @@ function compor(ctx, w, h, modo = {}){ // desenha o personagem inteiro (todas as
   for (const cam of KIT.camadas) for (const pt of KIT.partes) {
     if (modo.semFundo && (pt.fundo || pt.id == "fundo")) continue;
     if (modo.so && modo.so != pt.id) continue;
-    const s = sel(pt.id), it = itemDe(pt, s.item); if (!it || !(cam in it.partes)) continue;
+    if (pt.de) continue;
+    const s = sel(pt.id), it0 = itemDe(pt, modo.item && modo.item[pt.id] || s.item), it = modo.exp && it0 && it0.expressoes ? it0.expressoes[modo.exp] || versao(pt, it0) : versao(pt, it0);
+    if (!it || !it.partes || !(cam in it.partes)) continue;
     const f = arquivo(it, cam, modo); if (!f) continue; const o = img(url(f)); if (!o.ok) continue;
-    const cor = corDe(pt), pinta = cor && it.cor !== false && !KIT.semCor.includes(cam) && !(pt.semCor || []).includes(cam);
-    const src = pinta ? pintada(o, cor, Math.round(w), Math.round(h)) : o.i;
+    const [lx, ly, lw, lh] = lugar(f, o, k, w, h);
+    const cor = corDe(pt), pinta = cor && it0.cor !== false && it.cor !== false && !KIT.semCor.includes(cam) && !(pt.semCor || []).includes(cam);
+    const src = pinta ? pintada(o, cor, Math.max(1, Math.round(lw)), Math.max(1, Math.round(lh))) : o.i;
     ctx.save(); ctx.translate(w / 2 + (+s.x || 0) / 100 * w, h / 2 + (+s.y || 0) / 100 * h); ctx.rotate((+s.r || 0) * Math.PI / 180); ctx.scale(+s.s || 1, +s.s || 1);
-    ctx.drawImage(src, -w / 2, -h / 2, w, h); ctx.restore();
+    ctx.drawImage(src, lx - w / 2, ly - h / 2, lw, lh); ctx.restore();
   }
 }
 let anim = 0;
@@ -187,17 +195,20 @@ $("#bRef").onclick = () => { if (!fut.length) return; const s = fut.pop(); hist.
 
 /* ---------- abas e painel ---------- */
 function abas(){ $("#abas").innerHTML = KIT.partes.map(p => `<button data-aba="${esc(p.id)}" class="${p.id == aba ? "on" : ""}"><b>${esc(p.icone || "✦")}</b>${esc(p.nome)}</button>`).join(""); }
-function miniatura(pt, it){ // ícone do item: só a peça, recortada no que tem desenho
-  const s = sel(pt.id), cor = corDe(pt), key = it.id + "|" + pt.id + "|" + cor; const m = MINI.get(key); if (m && m.d) return m.d;
-  const fs = Object.values(it.partes).filter(Boolean).map(f => img(url(f))); if (!fs.every(o => o.ok)) return "";
-  const n = 160, c = document.createElement("canvas"); c.width = n; c.height = Math.round(n * H() / W()); const x = c.getContext("2d");
-  for (const cam of KIT.camadas) { if (!(cam in it.partes) || !it.partes[cam]) continue; const o = img(url(it.partes[cam]));
-    const pinta = cor && it.cor !== false && !KIT.semCor.includes(cam); x.drawImage(pinta ? pintada(o, cor, c.width, c.height) : o.i, 0, 0, c.width, c.height); }
-  const d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+function miniatura(pt, it){ // ícone do item: só a peça (ou a cabeça com essa expressão), recortada no que tem desenho
+  const alvo = pt.de ? P[pt.de] : pt, ex = pt.de ? it.id : null, cor = corDe(alvo), base = pt.de ? sel(pt.de).item : it.id;
+  const key = pt.id + "|" + it.id + "|" + cor + "|" + base; const m = MINI.get(key); if (m) return m;
+  const itm = itemDe(alvo, base); if (!itm) return "";
+  const v = ex ? (itm.expressoes || {})[ex] : versao(alvo, itm); if (!v) return "";
+  const fs = Object.values(v.partes || {}).filter(Boolean).map(f => img(url(f))); if (!fs.every(o => o.ok)) return "";
+  const k = 220 / Math.max(W(), H()), c = document.createElement("canvas"); c.width = Math.round(W() * k); c.height = Math.round(H() * k);
+  const guarda = JSON.stringify(sel(alvo.id)); Object.assign(sel(alvo.id), {x: 0, y: 0, s: 1, r: 0});
+  compor(c.getContext("2d"), c.width, c.height, {so: alvo.id, item: {[alvo.id]: base}, exp: ex}); Object.assign(sel(alvo.id), JSON.parse(guarda));
+  const x = c.getContext("2d"), d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
   for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  let out = c; if (x1 > x0) { const lado = Math.max(x1 - x0, y1 - y0) + 8, o2 = document.createElement("canvas"); o2.width = o2.height = 96; const z = o2.getContext("2d");
+  let out = c; if (x1 > x0) { const lado = Math.max(x1 - x0, y1 - y0) + 6, o2 = document.createElement("canvas"); o2.width = o2.height = 96; const z = o2.getContext("2d");
     z.drawImage(c, (x0 + x1) / 2 - lado / 2, (y0 + y1) / 2 - lado / 2, lado, lado, 0, 0, 96, 96); out = o2; }
-  const r = {d: out.toDataURL()}; MINI.set(key, r); return r.d;
+  const r = out.toDataURL(); MINI.set(key, r); return r;
 }
 let tmP = 0;
 function painel(soItens){
@@ -303,7 +314,17 @@ $("#atOk").onclick = async () => {
   const poses = {idle: {}, talk: {fala: 1}, talk2: {fala: 1}, idleBlink: {pisca: 1}, talkBlink: {fala: 1, pisca: 1}};
   const db = await new Promise((ok, no) => { const r = indexedDB.open("palco-animador", 1); r.onupgradeneeded = () => r.result.createObjectStore("files"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const chave = (id, k) => id == "principal" ? "img-" + k : id + "/img-" + k;
-  for (const k in poses) { const b = await blobDe(tela({...poses[k], semFundo})); await new Promise(ok => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(b, chave(at.id, k)); t.oncomplete = t.onerror = ok; }); }
+  const poe = (b, k) => new Promise(ok => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(b, chave(at.id, k)); t.oncomplete = t.onerror = ok; });
+  const ex = KIT.partes.find(q => q.de), base = ex ? sel(ex.id).item : null;
+  for (const k in poses) await poe(await blobDe(tela({...poses[k], semFundo, exp: ex ? "normal" : null})), k);
+  if (ex) { // cada expressão vira um sentimento do ator (😮 Sentimentos), com as mesmas 5 poses
+    const PAL = {feliz: ["feliz", "haha", "kkk", "amei", "obrigad"], bravo: ["bravo", "brava", "raiva", "aff", "odeio"], triste: ["triste", "chorar", "saudade", "poxa"], surpreso: ["surpreso", "surpresa", "nossa", "uau", "caramba"]};
+    const emos = [];
+    for (const it of ex.itens) { if (it.id == "normal") continue; toast("🎭 Sentimento " + it.nome + "…");
+      for (const k in poses) await poe(await blobDe(tela({...poses[k], semFundo, exp: it.id})), "emo-" + it.id + "-" + k); emos.push({id: it.id, palavras: PAL[it.id] || []}); }
+    const kc = at.id == "principal" ? "palco-animador-v1" : "palco-animador-v1:" + at.id, cfgA = lerJ(kc, {}) || {};
+    const ja = cfgA.emocoes || []; cfgA.emocoes = ja.filter(e => !emos.some(x => x.id == e.id)).concat(emos); if (cfgA.emoAuto == null) cfgA.emoAuto = true; gravaJ(kc, cfgA);
+  }
   db.close(); gravaJ("palco-atores", A);
   try { const c = new BroadcastChannel("palco-atores"); c.postMessage({novo: at.id}); c.close(); } catch (e) {}
   $("#dAtor").close(); toast(`🎭 ${nome} está no Palco Animação`);

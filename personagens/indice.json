@@ -3,5 +3,10 @@
   "arquivo": "personagens/exemplo/kit.json",
   "nome": "Exemplo",
   "nota": "Kit de teste desenhado pelo Claude"
+ },
+ {
+  "arquivo": "personagens/turma/kit.json",
+  "nome": "A turma (corpo inteiro)",
+  "nota": "10 personagens das fichas de expressões: cabeça, 5 expressões e corpo"
  }
 ]
