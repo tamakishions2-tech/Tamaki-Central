@@ -11,7 +11,7 @@ CONTRASTE = globals().get("CONTRASTE", 1.04)
 COR_TREINO = globals().get("COR_TREINO", 1.18)
 # IA de texto que entende o seu pedido em português e escreve as etiquetas (roda no Kaggle, grátis)
 MODELO_TEXTO = globals().get("MODELO_TEXTO", "")   # vazio = escolhe sozinho (7B com 2 GPUs, 3B com 1)
-VERSAO = 5
+VERSAO = 6   # v6: roda também no Google Colab (célula em kaggle/colab-imagem.ipynb) e treina sozinho com TREINO_AUTO
 import os, sys, glob, json, time, subprocess, threading, re, io, base64, uuid, random, queue, shutil, gc
 
 def rodar(cmd, cwd=None, cada_linha=None):
@@ -24,20 +24,36 @@ def rodar(cmd, cwd=None, cada_linha=None):
 def instalar(pacotes, atualizar=""):
     rodar(f"{sys.executable} -m pip -q install {pacotes}" + (f" && {sys.executable} -m pip -q install -U {atualizar}" if atualizar else ""))
 
-W, LORA_DIR = "/kaggle/working", "/kaggle/working/lora"
+# Kaggle ou Google Colab (o mesmo gerador nos dois)
+NO_KAGGLE = os.path.isdir("/kaggle/working")
+W = "/kaggle/working" if NO_KAGGLE else "/content/tamaki"
+LORA_DIR = W + "/lora"
+os.makedirs(W, exist_ok=True)
+# treino automático ao ligar: {"dataset": "tamaki-treino-estilo", "gatilho": "tmkestilo", "estilo": True, "epocas": 8}
+TREINO_AUTO = globals().get("TREINO_AUTO") or None
 print("Instalando o que falta…")
 instalar("huggingface_hub requests transformers accelerate safetensors compel bitsandbytes", "diffusers peft")
 # o Kaggle vem com um torchao velho que faz o LoRA recusar carregar; sem ele, funciona
 subprocess.run(f"{sys.executable} -m pip uninstall -y -q torchao", shell=True)
-from kaggle_secrets import UserSecretsClient
 from huggingface_hub import HfApi, hf_hub_download, list_repo_files, snapshot_download
 import requests, torch
 from PIL import Image, ImageEnhance, ImageStat
-if not torch.cuda.is_available(): raise RuntimeError("Sem GPU: vá em Settings › Accelerator e escolha GPU T4 x2")
+if not torch.cuda.is_available(): raise RuntimeError("Sem GPU: no Kaggle, Settings › Accelerator › GPU T4 x2; no Colab, Ambiente de execução › Alterar o tipo › GPU T4")
 from compel import Compel, ReturnedEmbeddingsType
 from diffusers import StableDiffusionXLPipeline, StableDiffusionXLImg2ImgPipeline, EulerAncestralDiscreteScheduler, AutoencoderKL
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-TOK = UserSecretsClient().get_secret(SEGREDO_HF)
+def segredo(nome):
+    # Kaggle: Add-ons › Secrets · Colab: 🔑 Secrets (chave na barra da esquerda), com acesso ao notebook ligado
+    if NO_KAGGLE:
+        from kaggle_secrets import UserSecretsClient
+        return UserSecretsClient().get_secret(nome)
+    try:
+        from google.colab import userdata
+        return userdata.get(nome)
+    except Exception:
+        if os.environ.get(nome): return os.environ[nome]
+        raise RuntimeError(f"Falta o segredo {nome}: no Colab, clique na 🔑 (Secrets) na barra da esquerda, crie {nome} e ligue o acesso do notebook")
+TOK = globals().get("TOKEN_HF") or segredo(SEGREDO_HF)
 api = HfApi(token=TOK)
 REPO = api.whoami()["name"] + "/tamaki-lora"
 api.create_repo(REPO, private=True, exist_ok=True)
@@ -433,7 +449,7 @@ def treinar(epocas, usar_originais, gatilho="tmkshion", estilo=False):
                     "--network_train_unet_only", f"--learning_rate={'1e-4' if estilo else '8e-5'}", "--optimizer_type=AdamW8bit", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
                     "--train_batch_size=1", f"--max_train_epochs={epocas}", "--save_every_n_epochs=1",
                     "--mixed_precision=fp16", "--save_precision=fp16", "--gradient_checkpointing", "--sdpa",
-                    "--cache_latents", "--cache_text_encoder_outputs", "--seed=42",
+                    "--cache_latents", "--cache_text_encoder_outputs", "--seed=42"] + ([] if NO_KAGGLE else ["--lowram"]) + [
                     # mais contraste e cor no que o LoRA aprende, e treino mais estável
                     "--noise_offset=0.0357", "--min_snr_gamma=5"], cwd=SD, cada_linha=le)
             finally:
@@ -534,7 +550,23 @@ for _ in range(30):
     time.sleep(3)
 avisa = lambda estado: requests.post("https://ntfy.sh/" + CODIGO, data=json.dumps({"estado": estado, "url": URL}).encode(), timeout=10)
 avisa("ligado")
-print(f"\n✅ Ligado! (versão {VERSAO}) Abra a Central › Tamaki › 🎨 Estúdio de imagem.")
+def treino_auto():
+    # baixa as imagens (e as legendas .txt) de um dataset do seu Hugging Face e treina sem ninguém mandar nada
+    try:
+        A = TREINO_AUTO; repo = A["dataset"] if "/" in A["dataset"] else api.whoami()["name"] + "/" + A["dataset"]
+        TREINO.update(estado="preparando", msg=f"Baixando as imagens de treino ({repo})…")
+        pasta = snapshot_download(repo, repo_type="dataset", token=TOK, local_dir=W + "/dataset_auto")
+        shutil.rmtree(EXTRA, ignore_errors=True); os.makedirs(EXTRA)
+        for f in glob.glob(pasta + "/*"):
+            if os.path.splitext(f)[1].lower() in (".png", ".jpg", ".jpeg", ".webp", ".txt"): shutil.copy(f, EXTRA)
+        print(f"Treino automático: {len(glob.glob(EXTRA + '/*.txt'))} imagens de {repo}")
+        treinar(int(A.get("epocas", 8)), False, A.get("gatilho", "tmkestilo"), bool(A.get("estilo", True)))
+        print("Treino:", TREINO["estado"], "·", TREINO["msg"])
+    except Exception as e:
+        TREINO.update(estado="erro", msg=str(e)); print("Treino automático falhou:", e)
+if TREINO_AUTO: threading.Thread(target=treino_auto, daemon=True).start()
+print(f"\n✅ Ligado! (versão {VERSAO}, {'Kaggle' if NO_KAGGLE else 'Colab'}) Abra a Central › Tamaki › 🎨 Estúdio de imagem.")
+if TREINO_AUTO: print("🎓 O treino começa sozinho. Deixe esta aba aberta até aparecer 'Treino: pronto'.")
 print(f"Fica ligado por {HORAS} h. Para desligar antes, pare a célula (■).")
 resumo_lora()
 threading.Thread(target=carregar_texto, daemon=True).start()
