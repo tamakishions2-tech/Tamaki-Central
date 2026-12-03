@@ -62,6 +62,7 @@ dialog::backdrop{background:#0009}
     <button class="bt" id="bDes" title="Desfazer">↶</button>
     <button class="bt" id="bRef" title="Refazer">↷</button>
     <button class="bt" id="bFala" title="Ver falando e piscando">👄 Testar</button>
+    <button class="bt" id="bZoom" title="Ver o rosto de perto">🔍 Rosto</button>
     <span style="flex:1"></span>
     <button class="bt" id="bMeus">⭐ Meus</button>
     <button class="bt" id="bSalvar">💾 Salvar</button>
@@ -112,7 +113,12 @@ const url = f => { f = typeof f == "object" ? f.a : f; return f.startsWith("blob
 // arquivo do kit: "x.png" (do tamanho da tela) ou {a: "x.webp", x, y} (recortado, com a posição na tela)
 function lugar(f, o, k, w, h){ return typeof f == "object" && f.x != null ? [f.x * k, f.y * k, (o.i.naturalWidth || o.i.width) * k, (o.i.naturalHeight || o.i.height) * k] : [0, 0, w, h]; }
 // cabeça com expressões: a parte "Expressão" (de: "cabeca") escolhe qual versão da cabeça entra
-function versao(pt, it){ if (!it || !it.expressoes) return it; const ex = KIT.partes.find(q => q.de == pt.id), e = ex ? sel(ex.id).item : null; return it.expressoes[e] || it.expressoes.normal || Object.values(it.expressoes)[0]; }
+function expDe(pt, cam){ // qual expressão vale para esta camada (parte com de: e, se tiver, camadas: [...])
+  const qs = KIT.partes.filter(q => q.de == pt.id); const q = qs.find(q => cam && (q.camadas || []).includes(cam)) || qs.find(q => !q.camadas) || (cam ? null : qs[0]);
+  return q ? sel(q.id).item : null; }
+function versao(pt, it, cam, e){ if (!it || !it.expressoes) return it; e = e || expDe(pt, cam);
+  const v = it.expressoes[e] || it.expressoes.normal || Object.values(it.expressoes)[0];
+  if (cam && !(v.partes && cam in v.partes) && it.partes && cam in it.partes) return it; return v; }
 const camadaDe = parte => { for (const it of parte.itens || []) for (const k in it.partes) return k; return KIT.camadas[KIT.camadas.length - 1]; };
 
 /* ---------- carregar kit ---------- */
@@ -130,9 +136,10 @@ async function abrirKit(item){
   for (const m of MINI.values()) if (m.u) URL.revokeObjectURL(m.u);
   MINHAS = (await pecasDoKit()).map(m => ({...m, u: URL.createObjectURL(m.blob)}));
   for (const m of MINHAS) { const pt = P[m.parte]; if (pt) pt.itens.push({id: "m:" + m.id, nome: m.nome, partes: {[m.camada || camadaDe(pt)]: m.u}, minha: m.id}); }
-  cv.width = W(); cv.height = H();
   const guardado = lerJ("cp-atual:" + KIT.id, null);
-  ESC = guardado || padrao(); hist = []; fut = []; travas = {};
+  ESC = padrao(); if (guardado) for (const id in guardado) { const pt = P[id], g0 = guardado[id]; if (!pt || !g0) continue;
+    if (g0.item == null ? pt.opcional : itemDe(pt, g0.item)) ESC[id] = g0; }
+  hist = []; fut = []; travas = {}; zoom = false; tamanhoTela();
   aba = KIT.partes[0].id; abas(); painel(); desenhar();
   const todos = it => [it, ...Object.values(it.expressoes || {})]; // pré-carrega só o que aparece de cara (o resto carrega ao tocar)
   for (const p of KIT.partes) for (const it of p.itens) for (const v of todos(it).slice(0, 2)) for (const f of Object.values(v.partes || {})) if (f) img(url(f));
@@ -165,7 +172,8 @@ function compor(ctx, w, h, modo = {}){ // desenha o personagem inteiro (todas as
     if (modo.semFundo && (pt.fundo || pt.id == "fundo")) continue;
     if (modo.so && modo.so != pt.id) continue;
     if (pt.de) continue;
-    const s = sel(pt.id), it0 = itemDe(pt, modo.item && modo.item[pt.id] || s.item), it = modo.exp && it0 && it0.expressoes ? it0.expressoes[modo.exp] || versao(pt, it0) : versao(pt, it0);
+    if (modo.cams && !modo.cams.includes(cam)) continue;
+    const s = sel(pt.id), it0 = itemDe(pt, modo.item && modo.item[pt.id] || s.item), it = versao(pt, it0, cam, modo.exp);
     if (!it || !it.partes || !(cam in it.partes)) continue;
     const f = arquivo(it, cam, modo); if (!f) continue; const o = img(url(f)); if (!o.ok) continue;
     const [lx, ly, lw, lh] = lugar(f, o, k, w, h);
@@ -175,12 +183,18 @@ function compor(ctx, w, h, modo = {}){ // desenha o personagem inteiro (todas as
     ctx.drawImage(src, lx - w / 2, ly - h / 2, lw, lh); ctx.restore();
   }
 }
-let anim = 0;
-function desenhar(){ if (teste) return; compor(g, cv.width, cv.height); }
+let anim = 0, zoom = false; const OFF = document.createElement("canvas");
+const zonaZoom = () => { for (const pt of KIT.partes) { const it = !pt.de && itemDe(pt, sel(pt.id).item); if (it && it.zoom) return it.zoom; } return KIT.zoom || [W() * .2, 0, W() * .6, H() * .45]; };
+function tamanhoTela(){ if (zoom) { const [, , zw, zh] = zonaZoom(), k = Math.min(3, 1200 / Math.max(zw, zh)); cv.width = Math.round(zw * k); cv.height = Math.round(zh * k); } else { cv.width = W(); cv.height = H(); } $("#bZoom").classList.toggle("pri", zoom); }
+function mostrar(modo = {}){ // desenha na tela (inteiro, ou só a zona do rosto com 🔍)
+  if (!zoom) return compor(g, cv.width, cv.height, modo);
+  const [zx, zy, zw, zh] = zonaZoom(), k = cv.width / zw; OFF.width = Math.round(W() * k); OFF.height = Math.round(H() * k);
+  compor(OFF.getContext("2d"), OFF.width, OFF.height, modo); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(OFF, -zx * k, -zy * k); }
+function desenhar(){ if (teste) return; mostrar(); }
 function animar(now){ // 👄 Testar: alterna boca e pisca como no Palco
   if (!teste) return; requestAnimationFrame(animar);
   const fala = Math.floor(now / 160) % 3 != 2 && (now % 3000) < 2100, pisca = (now % 2600) < 140;
-  compor(g, cv.width, cv.height, {fala, pisca});
+  mostrar({fala, pisca});
 }
 
 /* ---------- histórico ---------- */
@@ -199,11 +213,11 @@ function miniatura(pt, it){ // ícone do item: só a peça (ou a cabeça com ess
   const alvo = pt.de ? P[pt.de] : pt, ex = pt.de ? it.id : null, cor = corDe(alvo), base = pt.de ? sel(pt.de).item : it.id;
   const key = pt.id + "|" + it.id + "|" + cor + "|" + base; const m = MINI.get(key); if (m) return m;
   const itm = itemDe(alvo, base); if (!itm) return "";
-  const v = ex ? (itm.expressoes || {})[ex] : versao(alvo, itm); if (!v) return "";
-  const fs = Object.values(v.partes || {}).filter(Boolean).map(f => img(url(f))); if (!fs.every(o => o.ok)) return "";
+  const fs = []; for (const cam of (pt.camadas || KIT.camadas)) { const v = versao(alvo, itm, cam, ex); const f = v && v.partes && v.partes[cam]; if (f) fs.push(img(url(f))); }
+  if (!fs.length || !fs.every(o => o.ok)) return "";
   const k = 220 / Math.max(W(), H()), c = document.createElement("canvas"); c.width = Math.round(W() * k); c.height = Math.round(H() * k);
   const guarda = JSON.stringify(sel(alvo.id)); Object.assign(sel(alvo.id), {x: 0, y: 0, s: 1, r: 0});
-  compor(c.getContext("2d"), c.width, c.height, {so: alvo.id, item: {[alvo.id]: base}, exp: ex}); Object.assign(sel(alvo.id), JSON.parse(guarda));
+  compor(c.getContext("2d"), c.width, c.height, {so: alvo.id, item: {[alvo.id]: base}, exp: ex, cams: pt.camadas}); Object.assign(sel(alvo.id), JSON.parse(guarda));
   const x = c.getContext("2d"), d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
   for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   let out = c; if (x1 > x0) { const lado = Math.max(x1 - x0, y1 - y0) + 6, o2 = document.createElement("canvas"); o2.width = o2.height = 96; const z = o2.getContext("2d");
@@ -218,7 +232,7 @@ function painel(soItens){
   if (pt.opcional) h += `<div class="it${s.item == null ? " on" : ""}" data-item="">nenhum</div>`;
   for (const it of pt.itens) { const m = miniatura(pt, it);
     h += `<div class="it${s.item == it.id ? " on" : ""}" data-item="${esc(it.id)}" style="${m ? `background-image:url(${m})` : ""}" title="${esc(it.nome || it.id)}">${m ? "" : "…"}${it.minha ? `<button class="x" data-apaga="${esc(it.minha)}" title="Apagar peça">✕</button>` : ""}</div>`; }
-  h += `<div class="it add" data-add title="Pôr peças minhas nesta parte">＋</div></div>`;
+  h += (pt.de ? "" : `<div class="it add" data-add title="Pôr peças minhas nesta parte">＋</div>`) + `</div>`;
   if (pt.corDe) h += `<p class="dica">🎨 A cor segue ${esc((P[pt.corDe] || {}).nome || pt.corDe)}.</p>`;
   else if (pt.paleta || pt.cores !== false) { const pal = pt.paleta || [];
     h += `<h2>Cor</h2><div class="cores"><div class="cor orig${s.cor == null ? " on" : ""}" data-cor="" title="Cor original do desenho"></div>${pal.map(c => `<div class="cor${s.cor == c ? " on" : ""}" data-cor="${c}" style="background:${c}"></div>`).join("")}<input type="color" data-corlivre value="${s.cor || "#ffffff"}" title="Outra cor"></div>`; }
@@ -227,7 +241,7 @@ function painel(soItens){
     <label>↕ Subir / descer<input type="range" data-aj="y" min="-25" max="25" step=".5" value="${s.y || 0}"></label>
     <label>⤢ Tamanho<input type="range" data-aj="s" min=".6" max="1.5" step=".01" value="${s.s || 1}"></label>
     <label>⟳ Girar<input type="range" data-aj="r" min="-30" max="30" step="1" value="${s.r || 0}"></label></div>`;
-  h += `<p class="dica">${pt.id == aba && KIT.partes.indexOf(pt) == 0 ? "Toque nas abas de cima para trocar cada parte. 🎲 sorteia tudo que não estiver 🔒 travado." : ""} No ＋ você põe peças suas nesta parte (PNG do mesmo tamanho da tela do kit, ${W()}×${H()}, com fundo transparente).</p>`;
+  h += `<p class="dica">${KIT.partes.indexOf(pt) == 0 ? "Toque nas abas de cima para trocar cada parte. 🎲 sorteia tudo que não estiver 🔒 travado. 🔍 Rosto mostra a cabeça de perto." : ""}${pt.de ? "" : ` No ＋ você põe peças suas nesta parte (PNG do mesmo tamanho da tela do kit, ${W()}×${H()}, com fundo transparente).`}</p>`;
   $("#painel").innerHTML = h;
 }
 $("#abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (!b) return; aba = b.dataset.aba; abas(); painel(); };
@@ -235,7 +249,7 @@ $("#painel").onclick = async e => {
   const pt = P[aba], s = sel(pt.id), q = sel => e.target.closest(sel); let b;
   if ((b = q("[data-apaga]"))) { e.stopPropagation(); if (!confirm("Apagar esta peça sua?")) return; await idbDel(b.dataset.apaga); const id = "m:" + b.dataset.apaga; pt.itens = pt.itens.filter(i => i.id != id); if (s.item == id) s.item = null; mudou(); painel(); return; }
   if ((b = q("[data-add]"))) return $("#fPeca").click();
-  if ((b = q("[data-item]"))) { antes(); s.item = b.dataset.item || null; mudou(); painel(); return; }
+  if ((b = q("[data-item]"))) { antes(); s.item = b.dataset.item || null; mudou(); if (zoom) { tamanhoTela(); desenhar(); } painel(); return; }
   if ((b = q("[data-cor]"))) { antes(); s.cor = b.dataset.cor || null; mudou(); painel(); return; }
   if (q("[data-zera]")) { antes(); Object.assign(s, {x: 0, y: 0, s: 1, r: 0}); mudou(); painel(); return; }
   if (q("[data-trava]")) { travas[pt.id] = !travas[pt.id]; painel(); }
@@ -268,6 +282,7 @@ $("#bAle").onclick = () => { antes();
     if (pt.paleta && !pt.corDe) s.cor = pt.paleta[Math.floor(Math.random() * pt.paleta.length)];
     Object.assign(s, {x: 0, y: 0, s: 1, r: 0}); }
   mudou(); painel(); };
+$("#bZoom").onclick = () => { zoom = !zoom; tamanhoTela(); desenhar(); };
 $("#bFala").onclick = () => { teste = !teste; $("#bFala").classList.toggle("pri", teste); if (teste) requestAnimationFrame(animar); else desenhar(); };
 
 /* ---------- salvar, imagem, biblioteca ---------- */
