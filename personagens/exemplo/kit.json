@@ -1,0 +1,301 @@
+{
+ "nome": "Exemplo",
+ "tela": [
+  600,
+  600
+ ],
+ "tinta": "multiplicar",
+ "camadas": [
+  "fundo",
+  "cabelo_tras",
+  "corpo",
+  "roupa",
+  "olhos_base",
+  "olhos_iris",
+  "sobrancelhas",
+  "boca",
+  "cabelo_frente",
+  "acessorio"
+ ],
+ "semCor": [
+  "olhos_base",
+  "boca"
+ ],
+ "partes": [
+  {
+   "id": "fundo",
+   "nome": "Fundo",
+   "icone": "🖼",
+   "opcional": true,
+   "paleta": [
+    "#ffe8f0",
+    "#e3ecff",
+    "#e6f7e9",
+    "#fff4d9",
+    "#ece3ff",
+    "#3a3168"
+   ],
+   "itens": [
+    {
+     "id": "circulo",
+     "partes": {
+      "fundo": "fundo_circulo.svg"
+     }
+    },
+    {
+     "id": "estrelas",
+     "partes": {
+      "fundo": "fundo_estrelas.svg"
+     }
+    },
+    {
+     "id": "listras",
+     "partes": {
+      "fundo": "fundo_listras.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "pele",
+   "nome": "Pele",
+   "icone": "🧑",
+   "paleta": [
+    "#ffe3cf",
+    "#f5c9a6",
+    "#e0a77e",
+    "#c68458",
+    "#9a5c38",
+    "#6b3e26",
+    "#cfe8c4",
+    "#c9d3ff"
+   ],
+   "ajuste": false,
+   "itens": [
+    {
+     "id": "corpo",
+     "partes": {
+      "corpo": "corpo.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cabelo",
+   "nome": "Cabelo",
+   "icone": "💇",
+   "opcional": true,
+   "paleta": [
+    "#2b2233",
+    "#5b3a29",
+    "#a0522d",
+    "#e8c070",
+    "#f2efe8",
+    "#e86a9a",
+    "#5b6fd8",
+    "#3ead78",
+    "#ff9f45"
+   ],
+   "itens": [
+    {
+     "id": "curto",
+     "partes": {
+      "cabelo_tras": "cabelo_curto_tras.svg",
+      "cabelo_frente": "cabelo_curto_frente.svg"
+     }
+    },
+    {
+     "id": "longo",
+     "partes": {
+      "cabelo_tras": "cabelo_longo_tras.svg",
+      "cabelo_frente": "cabelo_longo_frente.svg"
+     }
+    },
+    {
+     "id": "coque",
+     "partes": {
+      "cabelo_tras": "cabelo_coque_tras.svg",
+      "cabelo_frente": "cabelo_coque_frente.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "olhos",
+   "nome": "Olhos",
+   "icone": "👀",
+   "paleta": [
+    "#3a2a1e",
+    "#5aa7d8",
+    "#3ead78",
+    "#b07cd8",
+    "#e85a5a",
+    "#e8b040",
+    "#8e8e8e"
+   ],
+   "itens": [
+    {
+     "id": "redondo",
+     "partes": {
+      "olhos_base": "olhos_redondo_base.svg",
+      "olhos_iris": "olhos_redondo_iris.svg"
+     },
+     "pisca": {
+      "olhos_base": "olhos_pisca.svg",
+      "olhos_iris": null
+     }
+    },
+    {
+     "id": "gatinho",
+     "partes": {
+      "olhos_base": "olhos_gatinho_base.svg",
+      "olhos_iris": "olhos_gatinho_iris.svg"
+     },
+     "pisca": {
+      "olhos_base": "olhos_pisca.svg",
+      "olhos_iris": null
+     }
+    },
+    {
+     "id": "sonolento",
+     "partes": {
+      "olhos_base": "olhos_sonolento_base.svg",
+      "olhos_iris": "olhos_sonolento_iris.svg"
+     },
+     "pisca": {
+      "olhos_base": "olhos_pisca.svg",
+      "olhos_iris": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "sobrancelhas",
+   "nome": "Sobrancelhas",
+   "icone": "〰",
+   "opcional": true,
+   "corDe": "cabelo",
+   "itens": [
+    {
+     "id": "reta",
+     "partes": {
+      "sobrancelhas": "sobr_reta.svg"
+     }
+    },
+    {
+     "id": "arco",
+     "partes": {
+      "sobrancelhas": "sobr_arco.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boca",
+   "nome": "Boca",
+   "icone": "👄",
+   "itens": [
+    {
+     "id": "sorriso",
+     "partes": {
+      "boca": "boca_sorriso.svg"
+     },
+     "fala": {
+      "boca": "boca_sorriso_fala.svg"
+     }
+    },
+    {
+     "id": "gato",
+     "partes": {
+      "boca": "boca_gato.svg"
+     },
+     "fala": {
+      "boca": "boca_gato_fala.svg"
+     }
+    },
+    {
+     "id": "o",
+     "partes": {
+      "boca": "boca_o.svg"
+     },
+     "fala": {
+      "boca": "boca_o_fala.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "roupa",
+   "nome": "Roupa",
+   "icone": "👕",
+   "opcional": true,
+   "paleta": [
+    "#f2efe8",
+    "#2b2233",
+    "#e86a9a",
+    "#5b6fd8",
+    "#3ead78",
+    "#ff9f45",
+    "#b07cd8",
+    "#d94848"
+   ],
+   "itens": [
+    {
+     "id": "camiseta",
+     "partes": {
+      "roupa": "roupa_camiseta.svg"
+     }
+    },
+    {
+     "id": "moletom",
+     "partes": {
+      "roupa": "roupa_moletom.svg"
+     }
+    },
+    {
+     "id": "gola",
+     "partes": {
+      "roupa": "roupa_gola.svg"
+     }
+    }
+   ]
+  },
+  {
+   "id": "acessorio",
+   "nome": "Acessório",
+   "icone": "🎀",
+   "opcional": true,
+   "paleta": [
+    "#f2efe8",
+    "#2b2233",
+    "#e86a9a",
+    "#5b6fd8",
+    "#3ead78",
+    "#ff9f45",
+    "#b07cd8",
+    "#d94848"
+   ],
+   "itens": [
+    {
+     "id": "oculos",
+     "partes": {
+      "acessorio": "acess_oculos.svg"
+     },
+     "cor": false
+    },
+    {
+     "id": "laco",
+     "partes": {
+      "acessorio": "acess_laco.svg"
+     }
+    },
+    {
+     "id": "estrela",
+     "partes": {
+      "acessorio": "acess_estrela.svg"
+     }
+    }
+   ]
+  }
+ ]
+}

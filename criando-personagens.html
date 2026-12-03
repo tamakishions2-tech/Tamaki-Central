@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Criando personagens</title>
+<style>
+:root{--bg:#120f24;--pn:#1d1838;--pn2:#262046;--li:#3a3168;--tx:#f4f1e8;--mu:#a59cc9;--ac:#ff9f45;--te:#5fd9cf}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--pn);border-bottom:1px solid var(--li)}
+header h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+.bt{background:var(--pn2);border:1px solid var(--li);border-radius:10px;padding:7px 11px;cursor:pointer;white-space:nowrap}
+.bt:active{transform:scale(.97)}.bt.pri{background:var(--ac);border-color:var(--ac);color:#1a1230;font-weight:700}
+.bt[disabled]{opacity:.4}
+select{background:var(--pn2);border:1px solid var(--li);border-radius:10px;padding:7px}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,1fr);min-height:0}
+@media (max-aspect-ratio:1/1){main{grid-template-columns:1fr;grid-template-rows:minmax(0,46%) 1fr}}
+#tela{display:flex;align-items:center;justify-content:center;padding:10px;min-height:0;background:repeating-conic-gradient(#1a1632 0 25%,#151129 0 50%) 0 0/28px 28px}
+#cv{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 8px 30px #0008;background:#fff0}
+#lado{display:grid;grid-template-rows:auto 1fr;min-height:0;border-left:1px solid var(--li);background:var(--pn)}
+#abas{display:flex;gap:4px;overflow-x:auto;padding:8px;border-bottom:1px solid var(--li);scrollbar-width:thin}
+#abas button{flex:0 0 auto;min-width:58px;padding:6px 6px 4px;border-radius:12px;border:1px solid transparent;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--mu)}
+#abas button b{font-size:22px;line-height:1.1;font-weight:400}
+#abas button.on{background:var(--pn2);border-color:var(--ac);color:var(--tx)}
+#painel{overflow-y:auto;padding:10px 12px 40px}
+h2{font-size:13px;color:var(--mu);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+h2 .bt{padding:3px 8px;font-size:12px;text-transform:none;letter-spacing:0}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px}
+.it{position:relative;aspect-ratio:1;border-radius:12px;border:2px solid var(--li);background:#fff1 center/contain no-repeat;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mu)}
+.it.on{border-color:var(--ac);box-shadow:0 0 0 2px #ff9f4555}
+.it .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:#d94848;border:0;color:#fff;font-size:12px;line-height:22px;padding:0}
+.it.add{border-style:dashed;font-size:26px}
+.cores{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.cor{width:34px;height:34px;border-radius:50%;border:3px solid var(--pn);box-shadow:0 0 0 1px var(--li);cursor:pointer}
+.cor.on{box-shadow:0 0 0 3px var(--ac)}
+.cor.orig{background:conic-gradient(#ff6b6b,#ffd166,#5fd9cf,#7b8cff,#ff6b6b)}
+input[type=color]{width:38px;height:38px;border:0;background:none;padding:0}
+.aj{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px}
+.aj label{font-size:12px;color:var(--mu);display:flex;flex-direction:column}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.dica{font-size:12px;color:var(--mu);margin:8px 0}
+.lin{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+dialog{background:var(--pn);color:var(--tx);border:1px solid var(--li);border-radius:16px;max-width:min(560px,94vw);width:100%;padding:14px}
+dialog::backdrop{background:#0009}
+.salvos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:10px 0}
+.salvo{background:var(--pn2);border-radius:12px;padding:6px;text-align:center;font-size:13px}
+.salvo img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#fff1;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;background:#000c;padding:9px 16px;border-radius:20px;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.chk{display:flex;gap:6px;align-items:center;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🧑‍🎨 Criando personagens</h1>
+    <select id="kit" title="Kit de peças"></select>
+    <button class="bt" id="bAle" title="Tudo aleatório">🎲 Aleatório</button>
+    <button class="bt" id="bDes" title="Desfazer">↶</button>
+    <button class="bt" id="bRef" title="Refazer">↷</button>
+    <button class="bt" id="bFala" title="Ver falando e piscando">👄 Testar</button>
+    <span style="flex:1"></span>
+    <button class="bt" id="bMeus">⭐ Meus</button>
+    <button class="bt" id="bSalvar">💾 Salvar</button>
+    <button class="bt" id="bPng">⬇ Imagem</button>
+    <button class="bt pri" id="bAtor">🎭 Virar ator</button>
+  </header>
+  <main>
+    <div id="tela"><canvas id="cv" width="600" height="600"></canvas></div>
+    <div id="lado"><nav id="abas"></nav><section id="painel"></section></div>
+  </main>
+</div>
+<dialog id="dMeus"><h3 style="margin:0">⭐ Meus personagens</h3><div class="salvos" id="salvos"></div><div class="lin"><button class="bt" data-fecha>Fechar</button></div></dialog>
+<dialog id="dAtor"><h3 style="margin:0 0 8px">🎭 Virar ator do Palco</h3>
+  <p class="dica">Cria (ou atualiza) um ator na aba Palco Animação com as 5 poses: parada, falando, falando 2, piscando e falando piscando. A boca usa a versão "falando" da peça e os olhos a versão "piscando", quando o kit tem.</p>
+  <label class="dica">Nome do ator<br><input id="atNome" style="width:100%;padding:8px;border-radius:10px;border:1px solid var(--li);background:var(--pn2)"></label>
+  <label class="chk"><input type="checkbox" id="atFundo" checked> Sem o fundo (só a personagem)</label>
+  <div class="lin"><button class="bt pri" id="atOk">🎭 Criar ator</button><button class="bt" data-fecha>Cancelar</button></div></dialog>
+<input type="file" id="fPeca" accept="image/*" multiple hidden>
+<div id="toast"></div>
+<script>
+(() => {
+const $ = s => document.querySelector(s), cv = $("#cv"), g = cv.getContext("2d");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const lerJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const gravaJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast("Sem espaço para guardar"); } };
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 1800); }
+
+/* ---------- dados ----------
+   Kit (como no Picrew): "partes" = as abas (Cabelo, Olhos…); cada parte tem itens; cada item tem um arquivo por camada
+   (ex.: cabelo = cabelo_tras + cabelo_frente). "camadas" = ordem de trás para frente. Item pode ter "fala" e "pisca"
+   (arquivos que trocam ao falar/piscar; null = esconde a camada). "tinta": multiplicar (peça desenhada em branco/cinza)
+   ou matiz (peça colorida: troca a cor e mantém o claro/escuro). "semCor": camadas que nunca pintam. */
+let LISTA = [], KIT = null, BASE = "", P = {}, ESC = {}, aba = null, hist = [], fut = [], MINHAS = [], teste = false, travas = {};
+const IMG = new Map(), TINTA = new Map(), MINI = new Map();
+const W = () => KIT ? KIT.tela[0] : 600, H = () => KIT ? KIT.tela[1] : 600;
+
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open("tamaki-personagens", 1); r.onupgradeneeded = () => r.result.createObjectStore("pecas", {keyPath: "id"}); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function pecasDoKit(){ try { const db = await idb(); const t = await new Promise(ok => { const q = db.transaction("pecas").objectStore("pecas").getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); db.close(); return t.filter(p => p.kit == KIT.id); } catch (e) { return []; } }
+async function idbPut(o){ const db = await idb(); await new Promise(ok => { const t = db.transaction("pecas", "readwrite"); t.objectStore("pecas").put(o); t.oncomplete = t.onerror = ok; }); db.close(); }
+async function idbDel(id){ const db = await idb(); await new Promise(ok => { const t = db.transaction("pecas", "readwrite"); t.objectStore("pecas").delete(id); t.oncomplete = t.onerror = ok; }); db.close(); }
+
+function img(url){
+  if (IMG.has(url)) return IMG.get(url);
+  const i = new Image(); i.decoding = "async"; i.src = url; const p = new Promise(ok => { i.onload = () => ok(i); i.onerror = () => ok(null); });
+  const o = {i, p, ok: false}; p.then(r => { o.ok = !!r; desenhar(); painel(true); }); IMG.set(url, o); return o;
+}
+const url = f => f.startsWith("blob:") || f.startsWith("data:") ? f : BASE + f;
+const camadaDe = parte => { for (const it of parte.itens || []) for (const k in it.partes) return k; return KIT.camadas[KIT.camadas.length - 1]; };
+
+/* ---------- carregar kit ---------- */
+async function carregarLista(){
+  try { LISTA = await (await fetch("personagens/indice.json?v=" + Date.now(), {cache: "no-store"})).json(); } catch (e) { LISTA = []; }
+  $("#kit").innerHTML = LISTA.map((k, i) => `<option value="${i}">${esc(k.nome)}</option>`).join("") || `<option>(nenhum kit)</option>`;
+  const ult = LISTA.findIndex(k => k.arquivo == lerJ("cp-kit", "")); const i = ult >= 0 ? ult : LISTA.length - 1;
+  if (i >= 0) { $("#kit").value = i; await abrirKit(LISTA[i]); }
+}
+async function abrirKit(item){
+  try { KIT = await (await fetch(item.arquivo + "?v=" + Date.now(), {cache: "no-store"})).json(); } catch (e) { toast("Não consegui abrir o kit"); return; }
+  KIT.id = item.arquivo; BASE = item.arquivo.replace(/[^/]*$/, ""); gravaJ("cp-kit", item.arquivo);
+  KIT.tinta = KIT.tinta || "multiplicar"; KIT.semCor = KIT.semCor || [];
+  P = {}; for (const p of KIT.partes) P[p.id] = p;
+  for (const m of MINI.values()) if (m.u) URL.revokeObjectURL(m.u);
+  MINHAS = (await pecasDoKit()).map(m => ({...m, u: URL.createObjectURL(m.blob)}));
+  for (const m of MINHAS) { const pt = P[m.parte]; if (pt) pt.itens.push({id: "m:" + m.id, nome: m.nome, partes: {[m.camada || camadaDe(pt)]: m.u}, minha: m.id}); }
+  cv.width = W(); cv.height = H();
+  const guardado = lerJ("cp-atual:" + KIT.id, null);
+  ESC = guardado || padrao(); hist = []; fut = []; travas = {};
+  aba = KIT.partes[0].id; abas(); painel(); desenhar();
+  for (const p of KIT.partes) for (const it of p.itens) for (const f of Object.values(it.partes)) if (f) img(url(f)); // pré-carrega
+}
+function padrao(){
+  const e = {}; for (const p of KIT.partes) { const it = p.inicio !== undefined ? p.inicio : (p.itens[0] || {}).id ?? null;
+    e[p.id] = {item: it, cor: p.paleta ? p.paleta[0] : null, x: 0, y: 0, s: 1, r: 0}; } return e;
+}
+const sel = id => ESC[id] || (ESC[id] = {item: null, cor: null, x: 0, y: 0, s: 1, r: 0});
+const itemDe = (pt, id) => pt.itens.find(i => i.id == id) || null;
+function corDe(pt){ let q = pt, n = 0; while (q.corDe && P[q.corDe] && n++ < 5) q = P[q.corDe]; return sel(q.id).cor; }
+
+/* ---------- desenhar ---------- */
+function pintada(o, cor, w, h){ // peça pintada com a cor escolhida, guardada pronta
+  const k = o.i.src + "|" + cor + "|" + KIT.tinta + "|" + w + "x" + h; let c = TINTA.get(k); if (c) return c;
+  if (TINTA.size > 160) TINTA.clear();
+  c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+  x.drawImage(o.i, 0, 0, w, h); x.globalCompositeOperation = KIT.tinta == "matiz" ? "color" : "multiply"; x.fillStyle = cor; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = "destination-in"; x.drawImage(o.i, 0, 0, w, h); TINTA.set(k, c); return c;
+}
+function arquivo(it, cam, modo){
+  if (modo.pisca && it.pisca && cam in it.pisca) return it.pisca[cam];
+  if (modo.fala && it.fala && cam in it.fala) return it.fala[cam];
+  return it.partes[cam];
+}
+function compor(ctx, w, h, modo = {}){ // desenha o personagem inteiro (todas as camadas na ordem do kit)
+  ctx.clearRect(0, 0, w, h); if (!KIT) return;
+  const k = w / W();
+  for (const cam of KIT.camadas) for (const pt of KIT.partes) {
+    if (modo.semFundo && (pt.fundo || pt.id == "fundo")) continue;
+    if (modo.so && modo.so != pt.id) continue;
+    const s = sel(pt.id), it = itemDe(pt, s.item); if (!it || !(cam in it.partes)) continue;
+    const f = arquivo(it, cam, modo); if (!f) continue; const o = img(url(f)); if (!o.ok) continue;
+    const cor = corDe(pt), pinta = cor && it.cor !== false && !KIT.semCor.includes(cam) && !(pt.semCor || []).includes(cam);
+    const src = pinta ? pintada(o, cor, Math.round(w), Math.round(h)) : o.i;
+    ctx.save(); ctx.translate(w / 2 + (+s.x || 0) / 100 * w, h / 2 + (+s.y || 0) / 100 * h); ctx.rotate((+s.r || 0) * Math.PI / 180); ctx.scale(+s.s || 1, +s.s || 1);
+    ctx.drawImage(src, -w / 2, -h / 2, w, h); ctx.restore();
+  }
+}
+let anim = 0;
+function desenhar(){ if (teste) return; compor(g, cv.width, cv.height); }
+function animar(now){ // 👄 Testar: alterna boca e pisca como no Palco
+  if (!teste) return; requestAnimationFrame(animar);
+  const fala = Math.floor(now / 160) % 3 != 2 && (now % 3000) < 2100, pisca = (now % 2600) < 140;
+  compor(g, cv.width, cv.height, {fala, pisca});
+}
+
+/* ---------- histórico ---------- */
+let tmH = 0;
+function mudou(junto){ const s = JSON.stringify(ESC);
+  const grava = () => { if (hist[hist.length - 1] !== s) { hist.push(s); if (hist.length > 80) hist.shift(); fut = []; } gravaJ("cp-atual:" + KIT.id, ESC); botoes(); };
+  if (junto) { clearTimeout(tmH); tmH = setTimeout(grava, 350); } else grava(); desenhar(); }
+function antes(){ const s = JSON.stringify(ESC); if (hist[hist.length - 1] !== s) hist.push(s); }
+function botoes(){ $("#bDes").disabled = hist.length < 2; $("#bRef").disabled = !fut.length; }
+$("#bDes").onclick = () => { if (hist.length < 2) return; fut.push(hist.pop()); ESC = JSON.parse(hist[hist.length - 1]); gravaJ("cp-atual:" + KIT.id, ESC); botoes(); painel(); desenhar(); };
+$("#bRef").onclick = () => { if (!fut.length) return; const s = fut.pop(); hist.push(s); ESC = JSON.parse(s); gravaJ("cp-atual:" + KIT.id, ESC); botoes(); painel(); desenhar(); };
+
+/* ---------- abas e painel ---------- */
+function abas(){ $("#abas").innerHTML = KIT.partes.map(p => `<button data-aba="${esc(p.id)}" class="${p.id == aba ? "on" : ""}"><b>${esc(p.icone || "✦")}</b>${esc(p.nome)}</button>`).join(""); }
+function miniatura(pt, it){ // ícone do item: só a peça, recortada no que tem desenho
+  const s = sel(pt.id), cor = corDe(pt), key = it.id + "|" + pt.id + "|" + cor; const m = MINI.get(key); if (m && m.d) return m.d;
+  const fs = Object.values(it.partes).filter(Boolean).map(f => img(url(f))); if (!fs.every(o => o.ok)) return "";
+  const n = 160, c = document.createElement("canvas"); c.width = n; c.height = Math.round(n * H() / W()); const x = c.getContext("2d");
+  for (const cam of KIT.camadas) { if (!(cam in it.partes) || !it.partes[cam]) continue; const o = img(url(it.partes[cam]));
+    const pinta = cor && it.cor !== false && !KIT.semCor.includes(cam); x.drawImage(pinta ? pintada(o, cor, c.width, c.height) : o.i, 0, 0, c.width, c.height); }
+  const d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  let out = c; if (x1 > x0) { const lado = Math.max(x1 - x0, y1 - y0) + 8, o2 = document.createElement("canvas"); o2.width = o2.height = 96; const z = o2.getContext("2d");
+    z.drawImage(c, (x0 + x1) / 2 - lado / 2, (y0 + y1) / 2 - lado / 2, lado, lado, 0, 0, 96, 96); out = o2; }
+  const r = {d: out.toDataURL()}; MINI.set(key, r); return r.d;
+}
+let tmP = 0;
+function painel(soItens){
+  if (!KIT) return; if (soItens) { clearTimeout(tmP); tmP = setTimeout(() => painel(), 120); return; }
+  const pt = P[aba], s = sel(pt.id); let h = "";
+  h += `<h2>${esc(pt.icone || "")} ${esc(pt.nome)} <button class="bt" data-trava>${travas[pt.id] ? "🔒 travada no 🎲" : "🔓 entra no 🎲"}</button></h2><div class="grade">`;
+  if (pt.opcional) h += `<div class="it${s.item == null ? " on" : ""}" data-item="">nenhum</div>`;
+  for (const it of pt.itens) { const m = miniatura(pt, it);
+    h += `<div class="it${s.item == it.id ? " on" : ""}" data-item="${esc(it.id)}" style="${m ? `background-image:url(${m})` : ""}" title="${esc(it.nome || it.id)}">${m ? "" : "…"}${it.minha ? `<button class="x" data-apaga="${esc(it.minha)}" title="Apagar peça">✕</button>` : ""}</div>`; }
+  h += `<div class="it add" data-add title="Pôr peças minhas nesta parte">＋</div></div>`;
+  if (pt.corDe) h += `<p class="dica">🎨 A cor segue ${esc((P[pt.corDe] || {}).nome || pt.corDe)}.</p>`;
+  else if (pt.paleta || pt.cores !== false) { const pal = pt.paleta || [];
+    h += `<h2>Cor</h2><div class="cores"><div class="cor orig${s.cor == null ? " on" : ""}" data-cor="" title="Cor original do desenho"></div>${pal.map(c => `<div class="cor${s.cor == c ? " on" : ""}" data-cor="${c}" style="background:${c}"></div>`).join("")}<input type="color" data-corlivre value="${s.cor || "#ffffff"}" title="Outra cor"></div>`; }
+  if (pt.ajuste !== false) h += `<h2>Ajustar <button class="bt" data-zera>↺ voltar</button></h2><div class="aj">
+    <label>↔ Mover para o lado<input type="range" data-aj="x" min="-25" max="25" step=".5" value="${s.x || 0}"></label>
+    <label>↕ Subir / descer<input type="range" data-aj="y" min="-25" max="25" step=".5" value="${s.y || 0}"></label>
+    <label>⤢ Tamanho<input type="range" data-aj="s" min=".6" max="1.5" step=".01" value="${s.s || 1}"></label>
+    <label>⟳ Girar<input type="range" data-aj="r" min="-30" max="30" step="1" value="${s.r || 0}"></label></div>`;
+  h += `<p class="dica">${pt.id == aba && KIT.partes.indexOf(pt) == 0 ? "Toque nas abas de cima para trocar cada parte. 🎲 sorteia tudo que não estiver 🔒 travado." : ""} No ＋ você põe peças suas nesta parte (PNG do mesmo tamanho da tela do kit, ${W()}×${H()}, com fundo transparente).</p>`;
+  $("#painel").innerHTML = h;
+}
+$("#abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (!b) return; aba = b.dataset.aba; abas(); painel(); };
+$("#painel").onclick = async e => {
+  const pt = P[aba], s = sel(pt.id), q = sel => e.target.closest(sel); let b;
+  if ((b = q("[data-apaga]"))) { e.stopPropagation(); if (!confirm("Apagar esta peça sua?")) return; await idbDel(b.dataset.apaga); const id = "m:" + b.dataset.apaga; pt.itens = pt.itens.filter(i => i.id != id); if (s.item == id) s.item = null; mudou(); painel(); return; }
+  if ((b = q("[data-add]"))) return $("#fPeca").click();
+  if ((b = q("[data-item]"))) { antes(); s.item = b.dataset.item || null; mudou(); painel(); return; }
+  if ((b = q("[data-cor]"))) { antes(); s.cor = b.dataset.cor || null; mudou(); painel(); return; }
+  if (q("[data-zera]")) { antes(); Object.assign(s, {x: 0, y: 0, s: 1, r: 0}); mudou(); painel(); return; }
+  if (q("[data-trava]")) { travas[pt.id] = !travas[pt.id]; painel(); }
+};
+$("#painel").oninput = e => { const t = e.target, s = sel(aba);
+  if (t.dataset.aj) { s[t.dataset.aj] = +t.value; mudou(true); }
+  else if ("corlivre" in t.dataset) { s.cor = t.value; mudou(true); document.querySelectorAll(".cor").forEach(c => c.classList.remove("on")); }
+};
+$("#painel").onchange = e => { if ("corlivre" in e.target.dataset) painel(); };
+
+/* ---------- minhas peças ---------- */
+$("#fPeca").onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ""; const pt = P[aba]; if (!fs.length) return;
+  for (const f of fs) {
+    const i = new Image(); i.src = URL.createObjectURL(f); await new Promise(ok => { i.onload = i.onerror = ok; }); if (!i.naturalWidth) continue;
+    const c = document.createElement("canvas"); c.width = W(); c.height = H(); const k = Math.min(W() / i.naturalWidth, H() / i.naturalHeight);
+    c.getContext("2d").drawImage(i, (W() - i.naturalWidth * k) / 2, (H() - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k); URL.revokeObjectURL(i.src);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/png")), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), cam = camadaDe(pt);
+    await idbPut({id, kit: KIT.id, parte: pt.id, camada: cam, nome: f.name.replace(/\.[^.]+$/, ""), blob});
+    const u = URL.createObjectURL(blob); pt.itens.push({id: "m:" + id, nome: f.name, partes: {[cam]: u}, minha: id}); img(u);
+    antes(); sel(pt.id).item = "m:" + id;
+  }
+  mudou(); painel(); toast("Peça adicionada em " + pt.nome);
+};
+
+/* ---------- aleatório, testar ---------- */
+$("#bAle").onclick = () => { antes();
+  for (const pt of KIT.partes) { if (travas[pt.id]) continue; const s = sel(pt.id), its = pt.itens;
+    s.item = pt.opcional && Math.random() < (pt.id == "acessorio" ? .5 : .12) ? null : (its[Math.floor(Math.random() * its.length)] || {}).id ?? null;
+    if (pt.paleta && !pt.corDe) s.cor = pt.paleta[Math.floor(Math.random() * pt.paleta.length)];
+    Object.assign(s, {x: 0, y: 0, s: 1, r: 0}); }
+  mudou(); painel(); };
+$("#bFala").onclick = () => { teste = !teste; $("#bFala").classList.toggle("pri", teste); if (teste) requestAnimationFrame(animar); else desenhar(); };
+
+/* ---------- salvar, imagem, biblioteca ---------- */
+const escala = () => Math.max(1, 1024 / Math.max(W(), H()));
+function tela(modo, k = escala()){ const c = document.createElement("canvas"); c.width = Math.round(W() * k); c.height = Math.round(H() * k); compor(c.getContext("2d"), c.width, c.height, modo); return c; }
+const blobDe = c => new Promise(ok => c.toBlob(ok, "image/png"));
+const TamakiBib = {
+  abrir(){ return new Promise((ok, no) => { const r = indexedDB.open("tamaki-biblioteca", 1); r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains("itens")) db.createObjectStore("itens", {keyPath: "id"}); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async salvar(blob, o = {}){ const it = {id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), origem: "personagens", tipo: "imagem", nome: o.nome || "Personagem", texto: "", mime: blob.type, tamanho: blob.size, criado: Date.now(), blob};
+    const db = await this.abrir(); await new Promise((ok, no) => { const tx = db.transaction("itens", "readwrite"); tx.objectStore("itens").put(it); tx.oncomplete = ok; tx.onerror = () => no(tx.error); }); db.close();
+    try { const c = new BroadcastChannel("tamaki-biblioteca"); c.postMessage({novo: it.id}); c.close(); } catch (e) {} return it.id; }
+};
+let nomeAtual = "";
+$("#bSalvar").onclick = () => {
+  const nome = prompt("Nome do personagem:", nomeAtual || ""); if (nome == null) return; nomeAtual = nome.trim() || "Sem nome";
+  const lista = lerJ("cp-personagens", []), ja = lista.find(p => p.nome == nomeAtual && p.kit == KIT.id);
+  const o = {id: ja ? ja.id : Date.now().toString(36), nome: nomeAtual, kit: KIT.id, esc: JSON.parse(JSON.stringify(ESC)), mini: tela({}, 160 / Math.max(W(), H())).toDataURL("image/webp", .8), t: Date.now()};
+  gravaJ("cp-personagens", ja ? lista.map(p => p.id == ja.id ? o : p) : lista.concat(o)); toast(`⭐ ${nomeAtual} salvo`);
+};
+$("#bPng").onclick = async () => {
+  const b = await blobDe(tela({})), n = (nomeAtual || "personagem").replace(/[^\wÀ-ú -]/g, "");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n + ".png"; a.click();
+  try { await TamakiBib.salvar(b, {nome: n}); toast("⬇ Baixado e guardado na Biblioteca"); } catch (e) { toast("⬇ Baixado"); }
+};
+$("#bMeus").onclick = () => { const lista = lerJ("cp-personagens", []);
+  $("#salvos").innerHTML = lista.length ? lista.slice().reverse().map(p => `<div class="salvo"><img src="${p.mini}" data-abre="${p.id}" alt=""><div>${esc(p.nome)}</div><button class="bt" data-tira="${p.id}" style="padding:2px 8px;margin-top:4px">🗑</button></div>`).join("") : `<p class="dica">Nenhum ainda. Monte e toque em 💾 Salvar.</p>`;
+  $("#dMeus").showModal(); };
+$("#salvos").onclick = async e => { const a = e.target.closest("[data-abre]"), t = e.target.closest("[data-tira]"), lista = lerJ("cp-personagens", []);
+  if (t) { if (!confirm("Apagar este personagem?")) return; gravaJ("cp-personagens", lista.filter(p => p.id != t.dataset.tira)); $("#bMeus").onclick(); return; }
+  if (!a) return; const p = lista.find(x => x.id == a.dataset.abre); if (!p) return;
+  if (p.kit != KIT.id) { const i = LISTA.findIndex(k => k.arquivo == p.kit); if (i < 0) return toast("O kit deste personagem não existe mais"); $("#kit").value = i; await abrirKit(LISTA[i]); }
+  antes(); ESC = JSON.parse(JSON.stringify(p.esc)); nomeAtual = p.nome; mudou(); painel(); $("#dMeus").close(); toast(p.nome); };
+document.querySelectorAll("[data-fecha]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+/* ---------- virar ator do Palco Animação ---------- */
+$("#bAtor").onclick = () => { $("#atNome").value = nomeAtual || ""; $("#dAtor").showModal(); };
+$("#atOk").onclick = async () => {
+  const nome = $("#atNome").value.trim(); if (!nome) return toast("Dê um nome ao ator"); const semFundo = $("#atFundo").checked;
+  const A = lerJ("palco-atores", null) || {lista: [{id: "principal", nome: "Tamaki"}], atual: "principal"};
+  const limpa = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  let at = A.lista.find(a => limpa(a.nome) == limpa(nome));
+  if (at && !confirm(`Já existe o ator ${at.nome}. Trocar as poses normais dele por estas?`)) return;
+  if (!at) { at = {id: "a" + Math.random().toString(36).slice(2, 8), nome}; A.lista.push(at); }
+  const poses = {idle: {}, talk: {fala: 1}, talk2: {fala: 1}, idleBlink: {pisca: 1}, talkBlink: {fala: 1, pisca: 1}};
+  const db = await new Promise((ok, no) => { const r = indexedDB.open("palco-animador", 1); r.onupgradeneeded = () => r.result.createObjectStore("files"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const chave = (id, k) => id == "principal" ? "img-" + k : id + "/img-" + k;
+  for (const k in poses) { const b = await blobDe(tela({...poses[k], semFundo})); await new Promise(ok => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(b, chave(at.id, k)); t.oncomplete = t.onerror = ok; }); }
+  db.close(); gravaJ("palco-atores", A);
+  try { const c = new BroadcastChannel("palco-atores"); c.postMessage({novo: at.id}); c.close(); } catch (e) {}
+  $("#dAtor").close(); toast(`🎭 ${nome} está no Palco Animação`);
+};
+
+$("#kit").onchange = () => { const k = LISTA[+$("#kit").value]; if (k) abrirKit(k); };
+carregarLista();
+})();
+</script>
+</body>
+</html>
