@@ -11,7 +11,7 @@ CONTRASTE = globals().get("CONTRASTE", 1.04)
 COR_TREINO = globals().get("COR_TREINO", 1.18)
 # IA de texto que entende o seu pedido em português e escreve as etiquetas (roda no Kaggle, grátis)
 MODELO_TEXTO = globals().get("MODELO_TEXTO", "")   # vazio = escolhe sozinho (7B com 2 GPUs, 3B com 1)
-VERSAO = 4
+VERSAO = 5
 import os, sys, glob, json, time, subprocess, threading, re, io, base64, uuid, random, queue, shutil, gc
 
 def rodar(cmd, cwd=None, cada_linha=None):
@@ -350,18 +350,28 @@ def legendar(img):
     out.sort(key=lambda z: -z[1])
     return [t for t, _ in out]
 
-def preparar_treino(pasta, gatilho="tmkshion"):
+def preparar_treino(pasta, gatilho="tmkshion", estilo=False):
     # realça a cor e escreve a legenda de cada imagem com o WD Tagger (sem os traços fixos dela)
+    # estilo: o LoRA aprende o JEITO DE DESENHAR (traço, cor, sombra), não um personagem. A cor fica como veio,
+    # e a legenda descreve tudo o que aparece (cabelo, roupa, bicho…), para a palavra-gatilho guardar só o estilo.
     feitas = 0
     for arq in sorted(glob.glob(pasta + "/*")):
         if arq.endswith(".txt"): continue
         try:
             img = Image.open(arq).convert("RGB")
-            if COR_TREINO != 1: img = ImageEnhance.Color(img).enhance(COR_TREINO)
+            if COR_TREINO != 1 and not estilo: img = ImageEnhance.Color(img).enhance(COR_TREINO)
             base = os.path.splitext(arq)[0]; img.save(base + ".png")
             if not arq.endswith(".png"): os.remove(arq)
             txt = base + ".txt"
             antiga = open(txt).read().strip() if os.path.exists(txt) else ""
+            if estilo:
+                dica = [t.strip() for t in antiga.split(",") if t.strip() and t.strip() != gatilho]
+                try: auto = legendar(img)
+                except Exception as e: print("Sem legenda automática:", e); auto = []
+                tags = list(dict.fromkeys(dica + auto))
+                open(txt, "w").write(", ".join([gatilho] + tags[:45])); feitas += 1
+                if feitas <= 3: print("Legenda:", os.path.basename(base), "→", ", ".join([gatilho] + tags[:45]))
+                continue
             conta = next((t for t in ["1girl", "1boy", "no humans"] if t in antiga), "1boy" if gatilho != "tmkshion" and "1girl" not in antiga else "1girl")
             try:
                 tags = [t for t in legendar(img) if t not in IDENTIDADE and t not in ("1girl", "1boy", "solo", "no humans")] if gatilho == "tmkshion" else \
@@ -375,7 +385,7 @@ def preparar_treino(pasta, gatilho="tmkshion"):
             print("Não preparei", os.path.basename(arq), e)
     return feitas
 
-def treinar(epocas, usar_originais, gatilho="tmkshion"):
+def treinar(epocas, usar_originais, gatilho="tmkshion", estilo=False):
     gatilho = re.sub(r"[^a-z0-9]", "", gatilho.lower()) or "tmkshion"
     T = TREINO
     T.update(estado="preparando", passo=0, total=0, perda=None, resta=None, nome="", log=[], msg="Instalando as ferramentas de treino (só demora na primeira vez)…")
@@ -395,10 +405,10 @@ def treinar(epocas, usar_originais, gatilho="tmkshion"):
             for f in glob.glob(ORIGINAIS + "/*"): shutil.copy(f, PASTA)
         for f in glob.glob(EXTRA + "/*"): shutil.copy(f, PASTA)
         T["msg"] = "Escrevendo a legenda de cada imagem (o que muda: roupa, pose, fundo)…"
-        preparar_treino(PASTA, gatilho)
+        preparar_treino(PASTA, gatilho, estilo)
         n = len([f for f in os.listdir(PASTA) if not f.endswith(".txt")])
         # repetições pelo tamanho do conjunto: ~150 passos por volta (antes eram 10 repetições fixas, e passava do ponto)
-        rep_n = max(2, min(10, round(150 / max(n, 1))))
+        rep_n = max(2, min(10, round((250 if estilo else 150) / max(n, 1))))
         NOVA = DADOS + f"/{rep_n}_{gatilho}"; os.rename(PASTA, NOVA); PASTA = NOVA
         if n < 5: raise RuntimeError(f"só {n} imagens; precisa de pelo menos 5")
         nome = gatilho + "_" + time.strftime("%m%d_%H%M")
@@ -419,8 +429,8 @@ def treinar(epocas, usar_originais, gatilho="tmkshion"):
                     f"--train_data_dir={DADOS}", "--caption_extension=.txt", "--resolution=1024,1024",
                     "--enable_bucket", "--min_bucket_reso=512", "--max_bucket_reso=1536",
                     f"--output_dir={LORA_DIR}", f"--output_name={nome}", "--save_model_as=safetensors",
-                    "--network_module=networks.lora", "--network_dim=16", "--network_alpha=8", "--network_train_unet_only",
-                    "--learning_rate=8e-5", "--optimizer_type=AdamW8bit", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
+                    "--network_module=networks.lora", f"--network_dim={32 if estilo else 16}", f"--network_alpha={16 if estilo else 8}",
+                    "--network_train_unet_only", f"--learning_rate={'1e-4' if estilo else '8e-5'}", "--optimizer_type=AdamW8bit", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
                     "--train_batch_size=1", f"--max_train_epochs={epocas}", "--save_every_n_epochs=1",
                     "--mixed_precision=fp16", "--save_precision=fp16", "--gradient_checkpointing", "--sdpa",
                     "--cache_latents", "--cache_text_encoder_outputs", "--seed=42",
@@ -481,19 +491,22 @@ class Porta(BaseHTTPRequestHandler):
         if self.path == "/danbooru":
             nome, n = danbooru(str(p.get("tag", "")))
             return self.js({"tag": (nome or "").replace("_", " "), "imagens": n})
+        if self.path == "/treino/estado":
+            return self.js({k: v for k, v in TREINO.items()})
         if self.path == "/treino/imagens":
             if self.treinando(): return self.js({"erro": "já tem um treino rodando"}, 409)
             if p.get("limpar"): shutil.rmtree(EXTRA, ignore_errors=True)
             os.makedirs(EXTRA, exist_ok=True)
             for im in p.get("imagens", []):
                 nome = re.sub(r"[^\w-]", "_", im.get("nome", uuid.uuid4().hex[:8]))
-                open(f"{EXTRA}/{nome}.jpg", "wb").write(base64.b64decode(im["jpg"]))
+                ext = "png" if im.get("png") else "jpg"
+                open(f"{EXTRA}/{nome}.{ext}", "wb").write(base64.b64decode(im.get("png") or im["jpg"]))
                 open(f"{EXTRA}/{nome}.txt", "w").write(im.get("legenda") or "1girl, tmkshion, solo")
-            return self.js({"ok": True, "extras": len(glob.glob(EXTRA + "/*.jpg"))})
+            return self.js({"ok": True, "extras": len([f for f in glob.glob(EXTRA + "/*") if not f.endswith(".txt")])})
         if self.path == "/treinar":
             if self.treinando(): return self.js({"erro": "já tem um treino rodando"}, 409)
             ep = max(2, min(12, int(p.get("epocas", 6))))
-            threading.Thread(target=treinar, args=(ep, bool(p.get("originais", True)), str(p.get("gatilho") or "tmkshion")), daemon=True).start()
+            threading.Thread(target=treinar, args=(ep, bool(p.get("originais", True)), str(p.get("gatilho") or "tmkshion"), bool(p.get("estilo"))), daemon=True).start()
             return self.js({"ok": True})
         self.js({"erro": "não achei"}, 404)
 
