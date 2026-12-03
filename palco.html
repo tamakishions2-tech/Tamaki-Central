@@ -121,6 +121,7 @@ fieldset:disabled{opacity:.45}
     <nav id="ferr">
       <button class="so-retrato" data-t="camadas">Camadas</button>
       <button data-t="camada">Camada</button>
+      <button data-t="atores">🎭 Atores</button>
       <button data-t="anim">Animação</button>
       <button data-t="balao">Balão</button>
       <button data-t="fala">Fala</button>
@@ -1353,7 +1354,47 @@ function painelPasta(f){
     <div class="g" style="margin-top:8px"><div class="f"><b>Ícone da pasta</b><div class="icones">${ICONES.map(i => `<button data-icone="${i}" class="${!f.iconImg && f.icon == i ? "on" : ""}">${i}</button>`).join("")}<label for="fIco" title="Usar uma imagem">🖼</label></div></div>
     <div class="f"><b>Camadas nesta pasta (toque para pôr ou tirar)</b><div class="chips">${tem.length ? tem.slice().reverse().map(l => `<button data-membro="${l.id}" class="${l.parent == f.id ? "on" : ""}">${esc(l.name)}</button>`).join("") : '<span class="dica">Nenhuma camada livre.</span>'}</div></div></div>`;
 }
+/* ---------- 🎭 Atores: um lugar só para trocar quem aparece, o tamanho e a camada ---------- */
+let MESA = null; fetch("atores/indice.json", {cache: "no-store"}).then(r => r.json()).then(l => { MESA = {}; for (const a of l) if (a.lugarMesa) MESA[EMO.limpa(a.nome)] = a.lugarMesa; if (aba == "atores") painel(); }).catch(() => {});
+const nomeCamada = L => L.tipo == "atriz" ? "🎭 " + ATRIZ.nome(L.ator || "principal") : L.tipo == "luz" ? "💡 " + (L.name || "Luz") : L.tipo == "particulas" ? "✨ " + (L.name || "Partículas") : "🖼 " + (L.name || "Imagem");
+function painelAtores(){
+  const ats = cfg.layers.filter(L => L.tipo == "atriz"), lista = ATRIZ.atores();
+  if (!ats.length) return `<p class="dica">Nenhum ator na cena ainda.</p><div class="btns"><button class="bt pri" data-at="novo">＋ Pôr um ator</button></div>`;
+  return ats.map(L => { const i = cfg.layers.indexOf(L), mini = ATRIZ.miniatura(L.ator || "principal"), mesa = MESA && MESA[EMO.limpa(ATRIZ.nome(L.ator || "principal"))];
+    const opc = [["-1", "Atrás de tudo"], ...cfg.layers.map((x, j) => [String(j), x]).filter(([j, x]) => x != L).map(([j, x]) => [j, "Na frente de: " + nomeCamada(x)])];
+    const atual = String(i - 1 >= 0 ? i - 1 : -1);
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end;border:1px solid var(--li,#3a3168);border-radius:12px;padding:8px;margin-bottom:10px${L.id == cfg.sel ? ";border-color:#ff9f45" : ""}">
+      <div style="display:flex;gap:8px;align-items:center;min-width:240px">${mini ? `<img src="${mini}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:8px;background:#fff1">` : ""}
+      <label class="f" style="flex:1"><b>Quem aparece</b><select data-atsel="${L.id}">${lista.map(a => `<option value="${esc(a.id)}"${a.id == (L.ator || "principal") ? " selected" : ""}>${esc(a.nome)}</option>`).join("")}</select></label>
+      <button class="bt" data-at="olho" data-l="${L.id}" title="Mostrar/esconder">${L.vis ? "👁" : "🚫"}</button></div>
+      <div class="btns" style="display:flex;flex-wrap:wrap;gap:6px"><button class="bt" data-at="menor" data-l="${L.id}">➖ Diminuir</button><button class="bt" data-at="maior" data-l="${L.id}">➕ Aumentar</button>
+      <button class="bt" data-at="frente" data-l="${L.id}">▲ Uma camada pra frente</button><button class="bt" data-at="tras" data-l="${L.id}">▼ Uma pra trás</button>${mesa ? `<button class="bt" data-at="mesa" data-l="${L.id}">🪑 Sentar na mesa</button>` : ""}</div>
+      <label class="f" style="min-width:200px;flex:1"><b>Tamanho<i>${L.w}</i></b><input type="range" data-attam="${L.id}" min="2" max="300" step=".5" value="${L.w}"></label>
+      <label class="f" style="min-width:220px;flex:1"><b>Camada (o que fica atrás dele)</b><select data-atcam="${L.id}">${opc.map(([v, t]) => `<option value="${v}"${v == atual ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+      <p class="dica" style="flex-basis:100%;margin:0">Camada ${i + 1} de ${cfg.layers.length}. Tudo que vem depois dele na lista (ex.: a mesa) fica na frente.</p></div>`; }).join("") +
+    `<div class="btns"><button class="bt" data-at="novo">＋ Pôr outro ator</button></div><p class="dica">Arraste o ator no palco para mudar de lugar. Os sentimentos e as ações ficam em Animação.</p>`;
+}
+function moverCamada(L, novo){ const a = cfg.layers; a.splice(a.indexOf(L), 1); a.splice(Math.max(0, Math.min(a.length, novo)), 0, L); }
+function atorAcao(b){
+  const L = cfg.layers.find(x => x.id == b.dataset.l), k = b.dataset.at;
+  if (k == "novo") { novaAtriz(); aba = "atores"; painel(); return; }
+  if (!L) return; cfg.sel = L.id; const i = cfg.layers.indexOf(L);
+  if (k == "menor" || k == "maior") L.w = +Math.max(2, Math.min(300, L.w * (k == "maior" ? 1.08 : 1 / 1.08))).toFixed(1);
+  else if (k == "frente") moverCamada(L, i + 1);
+  else if (k == "tras") moverCamada(L, i - 1);
+  else if (k == "olho") L.vis = L.vis ? 0 : 1;
+  else if (k == "mesa") { const m = MESA[EMO.limpa(ATRIZ.nome(L.ator || "principal"))]; if (m) { Object.assign(L, {x: m.x, y: m.y, w: m.w, px: .5, py: 1}); toast("Sentado na mesa"); } }
+  geoGuardar(cfg.fmt); salvar(); desenharLista(); painel();
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-at]"); if (b && b.closest("#painel")) { e.stopPropagation(); atorAcao(b); } }, true);
+document.addEventListener("input", e => { const t = e.target; if (!t.closest || !t.closest("#painel")) return;
+  const L = cfg.layers.find(x => x.id == (t.dataset.atsel || t.dataset.attam || t.dataset.atcam)); if (!L) return;
+  if (t.dataset.attam) { L.w = +t.value; const l = t.closest(".f").querySelector("b i"); if (l) l.textContent = t.value; geoGuardar(cfg.fmt); salvar(); return; }
+  if (t.dataset.atsel) { L.ator = t.value; L.name = ATRIZ.nome(t.value); }
+  if (t.dataset.atcam) { const alvo = cfg.layers[+t.value]; cfg.layers.splice(cfg.layers.indexOf(L), 1); const j = alvo ? cfg.layers.indexOf(alvo) + 1 : 0; cfg.layers.splice(j, 0, L); }
+  cfg.sel = L.id; geoGuardar(cfg.fmt); salvar(); desenharLista(); painel(); });
 const PAINEIS = {
+  atores: () => painelAtores(),
   camadas: () => `<div class="lista">${listaHTML()}</div><div class="barra">${BARRA}</div>`,
   camada: () => {
     const tp = tipoSel(); if (tp == "bal") return PAINEIS.balao(); if (tp == "pasta") return pastaSel() ? painelPasta(pastaSel()) : semNada;
