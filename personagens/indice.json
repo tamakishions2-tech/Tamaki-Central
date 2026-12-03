@@ -8,5 +8,10 @@
   "arquivo": "personagens/turma/kit.json",
   "nome": "A turma (corpo inteiro)",
   "nota": "10 personagens das fichas de expressões: cabeça, 5 expressões e corpo"
+ },
+ {
+  "arquivo": "personagens/kaede/kit.json",
+  "nome": "Kaede (peça por peça)",
+  "nota": "olhos, sobrancelhas, boca, cabelo, pele, blusa, saia, meias, sapatos, flor"
  }
 ]
