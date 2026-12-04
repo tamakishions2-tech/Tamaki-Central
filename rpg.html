@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RPG · Tamaki Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ferro:#1c2130; --ferro2:#2a3142; --aco:#4a5468; --giz:#ecebe4; --giz2:#a9adb8;
+  --ouro:#e3b448; --erro:#e0625a; --verde:#4fae74;
+  --t:"Chakra Petch",system-ui,sans-serif; --b:"Atkinson Hyperlegible",system-ui,sans-serif;
+  color-scheme:dark; box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{position:relative;background:var(--ferro);color:var(--giz);font-family:var(--b);overflow:hidden;-webkit-tap-highlight-color:transparent}
+.tela{position:absolute;inset:0;display:none;flex-direction:column}
+.tela.on{display:flex}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--ferro2);border:1px solid var(--aco);border-radius:8px;padding:.5em 1em;cursor:pointer;min-height:40px}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+button.pri,button.on{background:var(--ouro);color:#1c1a12;border-color:var(--ouro);font-weight:700}
+button.perigo{border-color:var(--erro);color:#ffd9d6}
+input[type=text],input[type=number],select,textarea{padding:.5em;border-radius:8px;border:1px solid var(--aco);background:var(--ferro2)}
+h1,h2,h3{font-family:var(--t)}
+.nota{color:var(--giz2);font-size:.9rem;margin:0}
+.topo{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.5rem .6rem;border-bottom:1px solid var(--aco);background:var(--ferro)}
+.topo h2{margin:0 .4rem 0 0;font-size:1.15rem}
+.esp{flex:1}
+
+/* menu */
+#menu{align-items:center;justify-content:center;gap:1rem;padding:1.5rem;text-align:center;overflow:auto;
+  background:radial-gradient(120% 90% at 20% 10%,#2b4a3a 0%,var(--ferro) 62%)}
+.marca{font-family:var(--t);font-weight:700;font-size:clamp(2.2rem,9vw,4.6rem);line-height:.95;margin:0}
+.fita{display:inline-block;background:var(--ouro);color:#1c1a12;font-family:var(--t);font-weight:700;padding:.2em 1em;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);transform:rotate(-3deg)}
+.col{display:flex;flex-direction:column;gap:.5rem;width:min(86vw,330px)}
+.lin{display:flex;gap:.5rem;flex-wrap:wrap}.lin>button{flex:1}
+
+/* jogo */
+#jogo{background:#000}
+#palco{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+#cv{display:block;max-width:100%;max-height:100%;image-rendering:pixelated}
+#novel{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;visibility:hidden;pointer-events:none;z-index:4}
+#jogo.cena #novel{visibility:visible;pointer-events:auto}
+#jogo.cena #controles,#jogo.cena #jBarra{display:none}
+#jBarra{position:absolute;top:.5rem;right:.5rem;display:flex;gap:.3rem;z-index:3}
+#jBarra button{min-width:40px;padding:.25em .55em;background:rgba(18,22,34,.82)}
+#jBarra .rec{background:#b3261e;border-color:#b3261e;color:#fff;font-family:var(--t)}
+#jNome{position:absolute;top:.55rem;left:.6rem;z-index:3;font-family:var(--t);background:rgba(18,22,34,.8);border:1px solid var(--aco);border-radius:999px;padding:.15em .8em;font-size:.9rem;pointer-events:none}
+#controles{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:1rem 1.2rem calc(1rem + env(safe-area-inset-bottom));pointer-events:none;z-index:3}
+.dpad{position:relative;width:156px;height:156px;pointer-events:auto;touch-action:none}
+.dpad button{position:absolute;width:52px;height:52px;padding:0;border-radius:12px;background:rgba(18,22,34,.7);font-size:1.3rem;border-color:rgba(255,255,255,.25)}
+.dpad .c{left:52px;top:0}.dpad .b{left:52px;top:104px}.dpad .e{left:0;top:52px}.dpad .d{left:104px;top:52px}
+.dpad button.ap{background:rgba(227,180,72,.75);color:#1c1a12}
+#bA{pointer-events:auto;width:84px;height:84px;border-radius:50%;font-family:var(--t);font-weight:700;font-size:1.6rem;background:rgba(227,180,72,.8);color:#1c1a12;border-color:var(--ouro);touch-action:none}
+#jogo.limpo #controles,#jogo.limpo #jBarra>*:not(#jOlho):not(.rec),#jogo.limpo #jNome{opacity:0;pointer-events:none}
+.aviso{position:absolute;left:4%;right:4%;top:3.4rem;background:#3a1f22;border:1px solid var(--erro);color:#ffd9d6;padding:.8em 1em;border-radius:8px;display:none;z-index:6}
+.aviso .lin{margin-top:.6em}
+
+/* editor */
+#eArea{flex:1;min-height:0;overflow:auto;background:#0e1118;position:relative}
+#ecv{display:block;image-rendering:pixelated;margin:12px}
+#ePainel{border-top:1px solid var(--aco);background:var(--ferro);padding:.45rem .5rem calc(.45rem + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:.4rem;max-height:42vh;overflow:auto}
+.ferr{display:flex;gap:.3rem;flex-wrap:wrap}
+.ferr button{padding:.3em .6em;min-height:38px}
+#pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:.3rem}
+#pal button{padding:3px;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;line-height:1.1;background:var(--ferro2)}
+#pal button.on{background:var(--ouro);color:#1c1a12}
+#pal canvas{width:40px;height:40px;image-rendering:pixelated;background:#11141d;border-radius:4px}
+#eDica{font-size:.85rem;color:var(--giz2)}
+
+/* roteiro */
+#rTexto{flex:1;min-height:0;margin:.5rem;resize:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem;line-height:1.45;white-space:pre;tab-size:4}
+#rInfo{padding:0 .7rem .6rem;font-size:.9rem;max-height:30vh;overflow:auto}
+#rInfo .ok{color:#bff0cf}#rInfo .no{color:#ffd9d6}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}
+.chip{background:var(--ferro2);border:1px solid var(--aco);border-radius:999px;padding:.1em .6em;font-size:.85rem}
+.chip.no{border-color:var(--erro)}
+
+dialog{background:var(--ferro);color:var(--giz);border:1px solid var(--aco);border-radius:12px;padding:1rem;width:min(94vw,460px);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 .6rem}
+.campo{display:flex;flex-direction:column;gap:.25rem;margin-bottom:.6rem}
+.campo>span{font-size:.88rem;color:var(--giz2)}
+.duo{display:flex;gap:.5rem}.duo>*{flex:1;min-width:0}
+.cores{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.cores label{display:flex;flex-direction:column;align-items:center;font-size:.8rem;color:var(--giz2)}
+.cores input{width:52px;height:36px;border:1px solid var(--aco);border-radius:8px;background:none;padding:2px}
+#toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:#11141d;border:1px solid var(--ouro);padding:.6em 1.1em;border-radius:10px;display:none;z-index:50;max-width:90vw;text-align:center}
+.ajuda{font-size:.92rem;line-height:1.5}.ajuda code{background:#11141d;padding:.05em .35em;border-radius:4px}
+</style>
+</head>
+<body>
+
+<section id="menu" class="tela">
+  <span class="fita">RPG · Tamaki</span>
+  <h1 class="marca" id="mTitulo">Vila de teste</h1>
+  <p class="nota" id="mInfo"></p>
+  <div class="col">
+    <button class="pri" id="mJogar">▶ Continuar</button>
+    <button id="mNovo">✨ Novo jogo</button>
+    <div class="lin"><button id="mEditar">🗺️ Mapas</button><button id="mRoteiro">📜 Roteiro</button></div>
+    <div class="lin"><button id="mHeroi">⚙ Herói e jogo</button></div>
+    <div class="lin"><button id="mBaixar">⬇ Baixar projeto</button><button id="mAbrir">⬆ Abrir projeto</button></div>
+    <button id="mExemplo">↺ Voltar ao exemplo</button>
+  </div>
+  <p class="nota" style="max-width:44ch">As conversas são cenas da Novel: cada evento do mapa toca um <b>label</b> do roteiro, e o roteiro pode mandar de volta pro mapa com <code>mapa bar 6 8</code>.</p>
+  <input type="file" id="mArq" accept=".json,application/json" hidden>
+</section>
+
+<section id="jogo" class="tela">
+  <div id="palco">
+    <canvas id="cv" width="1280" height="720" aria-label="Mapa do jogo"></canvas>
+    <iframe id="novel" title="Cena da Novel"></iframe>
+    <div id="jNome"></div>
+    <div id="jBarra">
+      <button id="jItens" title="Itens" aria-label="Itens">🎒</button>
+      <button id="jGravar" title="Gravar vídeo" aria-label="Gravar vídeo">⏺</button>
+      <button id="jOlho" title="Esconder os botões" aria-label="Esconder os botões">👁</button>
+      <button id="jMenu" title="Menu" aria-label="Menu">☰</button>
+    </div>
+    <div id="controles">
+      <div class="dpad" id="dpad">
+        <button class="c" data-d="c" aria-label="Para cima">▲</button>
+        <button class="e" data-d="e" aria-label="Para a esquerda">◀</button>
+        <button class="d" data-d="d" aria-label="Para a direita">▶</button>
+        <button class="b" data-d="b" aria-label="Para baixo">▼</button>
+      </div>
+      <button id="bA" aria-label="Ação: falar, abrir, examinar">A</button>
+    </div>
+    <div class="aviso" id="jErro"><div id="jErroTxt"></div><div class="lin"><button id="jErroRot">📜 Abrir roteiro</button><button id="jErroOk">Voltar ao mapa</button></div></div>
+  </div>
+</section>
+
+<section id="editor" class="tela">
+  <div class="topo">
+    <button id="eVolta" aria-label="Voltar ao menu">←</button>
+    <h2>🗺️</h2>
+    <select id="eMapa" aria-label="Mapa"></select>
+    <button id="eNovo" title="Novo mapa">＋</button>
+    <button id="eCfg" title="Nome e tamanho do mapa">⚙</button>
+    <span class="esp"></span>
+    <button id="eDesfaz" title="Desfazer" aria-label="Desfazer">↶</button>
+    <button id="eZm" aria-label="Diminuir">－</button><button id="eZp" aria-label="Aumentar">＋🔍</button>
+    <button class="pri" id="eTestar">▶ Testar</button>
+  </div>
+  <div id="eArea"><canvas id="ecv"></canvas></div>
+  <div id="ePainel">
+    <div class="ferr" id="eFerr">
+      <button data-f="mover">✋ Mover</button>
+      <button data-f="pintar" class="on">✏️ Pintar</button>
+      <button data-f="balde">🪣 Balde</button>
+      <button data-f="apagar">🧽 Apagar</button>
+      <button data-f="evento">📍 Evento</button>
+      <button data-f="inicio">🏁 Início</button>
+      <span class="esp"></span>
+      <button id="eCamChao" class="on">Chão</button><button id="eCamObj">Objetos</button>
+      <button id="ePass" title="Mostrar onde não dá pra passar">🚫</button>
+    </div>
+    <div id="eDica"></div>
+    <div id="pal"></div>
+  </div>
+</section>
+
+<section id="roteiro" class="tela">
+  <div class="topo">
+    <button id="rVolta" aria-label="Voltar ao menu">←</button>
+    <h2>📜 Roteiro do RPG</h2>
+    <span class="esp"></span>
+    <button id="rConf">✔ Conferir</button>
+    <button id="rNovel" title="Copiar o roteiro aberto na Novel">📥 Trazer da Novel</button>
+    <button id="rAjuda">❓</button>
+  </div>
+  <textarea id="rTexto" spellcheck="false" aria-label="Roteiro"></textarea>
+  <div id="rInfo"></div>
+</section>
+
+<dialog id="dEv">
+  <h3 id="evTit">Evento</h3>
+  <div class="campo"><span>Nome (só pra você achar)</span><input type="text" id="evNome"></div>
+  <div class="duo">
+    <div class="campo"><span>Aparência</span><select id="evVis">
+      <option value="pessoa">🧍 Pessoa</option><option value="bau">🧰 Baú</option><option value="placa">🪧 Placa</option>
+      <option value="porta">🚪 Porta</option><option value="brilho">✨ Brilho</option><option value="nada">👻 Invisível</option></select></div>
+    <div class="campo"><span>Quando acontece</span><select id="evQuando">
+      <option value="acao">Apertar A na frente</option><option value="pisar">Pisar em cima</option><option value="auto">Sozinho, ao entrar no mapa (1 vez)</option></select></div>
+  </div>
+  <div id="evPessoa">
+    <div class="cores">
+      <label>Pele<input type="color" id="evPele"></label><label>Cabelo<input type="color" id="evCabelo"></label><label>Roupa<input type="color" id="evRoupa"></label>
+      <label>Olha pra<select id="evDir"><option value="b">baixo</option><option value="c">cima</option><option value="e">esquerda</option><option value="d">direita</option></select></label>
+      <label><input type="checkbox" id="evAnda" style="width:auto;height:auto">anda à toa</label>
+    </div>
+  </div>
+  <div class="campo" style="margin-top:.6rem"><span>O que faz</span><select id="evFaz">
+    <option value="cena">📖 Toca uma cena da Novel (label)</option><option value="ir">🚪 Leva para outro lugar</option></select></div>
+  <div id="evCena" class="campo"><span>Label do roteiro</span><input type="text" id="evLabel" list="evLabels" placeholder="ex.: yuzu_porta"><datalist id="evLabels"></datalist>
+    <span id="evLabelAviso"></span></div>
+  <div id="evIr" class="duo">
+    <div class="campo"><span>Mapa</span><select id="evMapa"></select></div>
+    <div class="campo"><span>X</span><input type="number" id="evX" min="0"></div>
+    <div class="campo"><span>Y</span><input type="number" id="evY" min="0"></div>
+  </div>
+  <div class="campo"><span>Só aparece se (opcional, como no roteiro: <code>not bar_aberto</code>, <code>tem chave</code>)</span><input type="text" id="evSe" placeholder="sempre"></div>
+  <div class="lin" style="margin-top:.4rem">
+    <button class="perigo" id="evApagar">🗑 Apagar</button><button id="evMover">↔ Mover</button><button class="pri" id="evOk">OK</button>
+  </div>
+</dialog>
+
+<dialog id="dMapa">
+  <h3>Mapa</h3>
+  <div class="campo"><span>Nome</span><input type="text" id="mpNome"></div>
+  <div class="campo"><span>Código (usado no <code>mapa codigo x y</code>)</span><input type="text" id="mpId" disabled></div>
+  <div class="duo"><div class="campo"><span>Largura</span><input type="number" id="mpW" min="6" max="80"></div><div class="campo"><span>Altura</span><input type="number" id="mpH" min="6" max="80"></div></div>
+  <div class="lin"><button class="perigo" id="mpApagar">🗑 Apagar mapa</button><button class="pri" id="mpOk">OK</button></div>
+</dialog>
+
+<dialog id="dHeroi">
+  <h3>Herói e jogo</h3>
+  <div class="campo"><span>Nome do jogo</span><input type="text" id="hTitulo"></div>
+  <div class="campo"><span>Herói</span><input type="text" id="hNome"></div>
+  <div class="cores"><label>Pele<input type="color" id="hPele"></label><label>Cabelo<input type="color" id="hCabelo"></label><label>Roupa<input type="color" id="hRoupa"></label><canvas id="hPrev" width="96" height="120" style="width:64px;height:80px"></canvas></div>
+  <div class="duo" style="margin-top:.6rem">
+    <div class="campo"><span>Tela</span><select id="hFormato"><option value="16:9">16:9 deitada</option><option value="9:16">9:16 em pé (Shorts)</option></select></div>
+    <div class="campo"><span>Passo</span><select id="hVel"><option value="260">devagar</option><option value="190">normal</option><option value="130">rápido</option></select></div>
+  </div>
+  <div class="lin"><button class="pri" id="hOk">OK</button></div>
+</dialog>
+
+<dialog id="dItens"><h3>🎒 Itens</h3><div id="itLista"></div><div class="lin" style="margin-top:.6rem"><button id="itOk">Fechar</button></div></dialog>
+
+<dialog id="dAjuda">
+  <h3>Como o RPG conversa com a Novel</h3>
+  <div class="ajuda">
+    <p>O roteiro aqui é igual ao da Novel (personagens, falas, <code>menu:</code>, <code>se</code>, <code>pega</code>, <code>$ x = True</code>). Cada <b>label</b> é uma cena.</p>
+    <p>No mapa, um evento toca um label. Quando o label acaba, o jogo volta pro mapa (aqui um label <b>não</b> emenda no próximo).</p>
+    <p><code>mapa bar 6 8</code> no meio da cena leva o herói pro mapa <i>bar</i>, coluna 6, linha 8 (sem números: o lugar de início do mapa).</p>
+    <p>Itens (<code>pega chave</code>) e variáveis (<code>$ bar_aberto = True</code>) valem nos dois lados: o "Só aparece se" do evento usa as mesmas.</p>
+    <p>Sem <code>cena</code> no label, a conversa aparece por cima do mapa. Com <code>cena bar</code>, usa o fundo da Novel.</p>
+    <p>No editor, o número da coluna e da linha aparece embaixo quando você toca no mapa.</p>
+  </div>
+  <div class="lin"><button id="ajOk">Fechar</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Não consegui guardar: '+e.message)}}};
+let tToast;function toast(m,ms){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tToast);tToast=setTimeout(()=>t.style.display='none',ms||2600)}
+let TELA='';function tela(id){document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id===id));TELA=id}
+const DIRS={b:[0,1],c:[0,-1],e:[-1,0],d:[1,0]};
+
+/* ======================= peças de teste (desenhadas no código, 32×32) ======================= */
+function sem(n){let s=n>>>0||1;return()=>(s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909),((s^=s>>>16)>>>0)/4294967296)}
+const px=(g,c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w||1,h||1)};
+function pontos(g,r,cor,n,w,h){for(let i=0;i<n;i++)px(g,cor,Math.floor(r()*32),Math.floor(r()*32),w||1,h||1)}
+function grama(g,r){px(g,'#5aa04a',0,0,32,32);pontos(g,r,'#4a8a3c',34,1,2);pontos(g,r,'#6db85a',22,1,2)}
+const PECAS=[
+  // chão
+  {id:'grama',nome:'Grama',cam:'chao',d:(g,r)=>grama(g,r)},
+  {id:'flores',nome:'Grama c/ flor',cam:'chao',d:(g,r)=>{grama(g,r);for(const c of['#f5e06a','#f59ac0','#ffffff','#f5e06a'])px(g,c,2+Math.floor(r()*27),2+Math.floor(r()*27),2,2)}},
+  {id:'terra',nome:'Terra',cam:'chao',d:(g,r)=>{px(g,'#b38655',0,0,32,32);pontos(g,r,'#9c7044',30,2,1);pontos(g,r,'#c49a68',20)}},
+  {id:'areia',nome:'Areia',cam:'chao',d:(g,r)=>{px(g,'#e6d29a',0,0,32,32);pontos(g,r,'#d4be82',30);pontos(g,r,'#f3e4b5',16)}},
+  {id:'agua',nome:'Água',cam:'chao',bloq:1,anim:2,d:(g,r,f)=>{px(g,'#3d7fd0',0,0,32,32);for(let y=3;y<32;y+=8)for(let x=0;x<32;x+=16){const o=(x+y*2+f*6)%32;px(g,'#6aa6ec',o%32,y,6,1);px(g,'#2f6bb8',(o+8)%32,y+4,5,1)}}},
+  {id:'ponte',nome:'Ponte',cam:'chao',d:(g,r)=>{px(g,'#8a5c30',0,0,32,32);for(let x=0;x<32;x+=8){px(g,'#6b4423',x,0,1,32);px(g,'#a87644',x+1,0,1,32)}px(g,'#5a3a1c',0,0,32,2);px(g,'#5a3a1c',0,30,32,2)}},
+  {id:'pedra',nome:'Calçada',cam:'chao',d:(g,r)=>{px(g,'#6e707a',0,0,32,32);for(const[x,y]of[[1,1],[17,1],[1,17],[17,17]]){px(g,'#8d8f99',x,y,14,14);px(g,'#a3a5ae',x,y,14,2);px(g,'#7a7c86',x,y+12,14,2)}}},
+  {id:'madeira',nome:'Piso',cam:'chao',d:(g,r)=>{px(g,'#a8743f',0,0,32,32);for(let y=0;y<32;y+=8){px(g,'#7d5530',0,y+7,32,1);const s=(y/8%2)?10:22;px(g,'#7d5530',s,y,1,7)}pontos(g,r,'#b88550',10,2,1)}},
+  {id:'tapete',nome:'Tapete',cam:'chao',d:(g,r)=>{px(g,'#b03a3a',0,0,32,32);px(g,'#e3b448',2,2,28,1);px(g,'#e3b448',2,29,28,1);px(g,'#e3b448',2,2,1,28);px(g,'#e3b448',29,2,1,28);px(g,'#8e2c2c',6,6,20,20);px(g,'#e3b448',15,15,2,2)}},
+  {id:'parede',nome:'Muro',cam:'chao',bloq:1,d:(g,r)=>{px(g,'#5c5f69',0,0,32,32);for(let y=0;y<32;y+=8){const o=(y/8%2)?8:0;for(let x=-8;x<32;x+=16){px(g,'#7a7d88',x+o+1,y+1,14,6);px(g,'#8d909b',x+o+1,y+1,14,1)}}}},
+  {id:'paredeM',nome:'Parede madeira',cam:'chao',bloq:1,d:(g,r)=>{px(g,'#6b4a2b',0,0,32,32);for(let x=0;x<32;x+=8){px(g,'#4e3520',x,0,1,32);px(g,'#7d5a37',x+1,0,1,32)}px(g,'#4e3520',0,30,32,2)}},
+  {id:'telhado',nome:'Telhado',cam:'chao',bloq:1,d:(g,r)=>{px(g,'#b4553d',0,0,32,32);for(let y=0;y<32;y+=6){const o=(y/6%2)?4:0;for(let x=-8;x<32;x+=8){px(g,'#8e3f2d',x+o,y+5,8,1);px(g,'#8e3f2d',x+o,y,1,6);px(g,'#c86a50',x+o+1,y,6,1)}}}},
+  // objetos (fundo transparente)
+  {id:'arvore',nome:'Árvore',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#6b4423',13,20,6,11);px(g,'#4e3018',13,28,6,3);bola(g,16,13,12,'#2f6e2f');bola(g,12,11,7,'#3d8a3a');bola(g,20,9,6,'#3d8a3a');bola(g,14,7,4,'#55a84c');px(g,'#55a84c',19,6,2,2)}},
+  {id:'arbusto',nome:'Arbusto',cam:'obj',bloq:1,d:(g,r)=>{bola(g,16,21,10,'#2f6e2f');bola(g,12,19,6,'#3d8a3a');bola(g,20,18,5,'#3d8a3a');px(g,'#55a84c',13,15,3,2)}},
+  {id:'rocha',nome:'Pedra',cam:'obj',bloq:1,d:(g,r)=>{bola(g,16,21,10,'#6e707a');bola(g,14,19,8,'#8d8f99');px(g,'#b5b7bf',10,14,5,2);px(g,'#55575f',8,28,18,2)}},
+  {id:'cerca',nome:'Cerca',cam:'obj',bloq:1,d:(g,r)=>{for(const x of[3,26]){px(g,'#8a5c30',x,10,4,20);px(g,'#a87644',x,10,4,2)}px(g,'#a87644',0,14,32,3);px(g,'#a87644',0,22,32,3);px(g,'#6b4423',0,17,32,1);px(g,'#6b4423',0,25,32,1)}},
+  {id:'flor',nome:'Flores',cam:'obj',d:(g,r)=>{for(const[x,y,c]of[[8,20,'#f59ac0'],[18,14,'#f5e06a'],[22,24,'#ffffff'],[12,10,'#b9a2f0']]){px(g,'#2f6e2f',x+1,y+2,1,4);px(g,c,x,y,3,3);px(g,'#f5e06a',x+1,y+1)}}},
+  {id:'mesa',nome:'Mesa',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#7d5530',3,10,26,12);px(g,'#a8743f',3,10,26,9);px(g,'#c49a68',3,10,26,2);px(g,'#5a3a1c',5,22,3,8);px(g,'#5a3a1c',24,22,3,8)}},
+  {id:'cadeira',nome:'Cadeira',cam:'obj',d:(g,r)=>{px(g,'#7d5530',9,4,14,12);px(g,'#a8743f',9,16,14,5);px(g,'#5a3a1c',10,21,2,8);px(g,'#5a3a1c',20,21,2,8)}},
+  {id:'barril',nome:'Barril',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#8a5c30',8,6,16,24);px(g,'#a87644',10,6,4,24);px(g,'#4e4e56',8,10,16,2);px(g,'#4e4e56',8,24,16,2);px(g,'#6b4423',8,6,16,2)}},
+  {id:'caixa',nome:'Caixote',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#a87644',5,8,22,22);px(g,'#6b4423',5,8,22,2);px(g,'#6b4423',5,28,22,2);px(g,'#6b4423',5,8,2,22);px(g,'#6b4423',25,8,2,22);for(let i=0;i<20;i++)px(g,'#6b4423',6+i,9+i,2,1)}},
+  {id:'balcao',nome:'Balcão',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#6b4423',0,8,32,22);px(g,'#c49a68',0,8,32,4);px(g,'#8a5c30',0,12,32,2);for(let x=4;x<32;x+=10)px(g,'#4e3018',x,16,1,12)}},
+  {id:'estante',nome:'Estante',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#5a3a1c',3,2,26,28);for(const y of[4,13,22]){let x=5;while(x<27){const w=2+Math.floor(r()*3);px(g,['#b03a3a','#3d7fd0','#e3b448','#4fae74','#b9a2f0'][Math.floor(r()*5)],x,y,w,7);x+=w+1}px(g,'#7d5530',3,y+7,26,2)}}},
+  {id:'cama',nome:'Cama',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#7d5530',4,2,24,28);px(g,'#ffffff',6,4,20,7);px(g,'#7db8ff',6,12,20,16);px(g,'#5b95da',6,12,20,2)}},
+  {id:'vaso',nome:'Vaso',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#b4553d',11,20,10,10);px(g,'#8e3f2d',10,19,12,2);bola(g,16,14,7,'#3d8a3a');px(g,'#55a84c',13,10,3,2)}},
+  {id:'lampiao',nome:'Lampião',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#3a3a44',15,10,3,20);px(g,'#3a3a44',11,29,11,2);px(g,'#3a3a44',11,3,10,9);px(g,'#ffe08a',12,5,8,6);px(g,'#fff6d0',14,6,3,3)}},
+  {id:'janela',nome:'Janela',cam:'obj',bloq:1,d:(g,r)=>{px(g,'#4e3018',5,6,22,20);px(g,'#9fd3ff',7,8,18,16);px(g,'#d8f0ff',8,9,6,4);px(g,'#4e3018',15,8,2,16);px(g,'#4e3018',7,15,18,2)}},
+  {id:'porta',nome:'Porta',cam:'obj',d:(g,r)=>{px(g,'#4e3018',5,2,22,30);px(g,'#8a5c30',7,4,18,28);px(g,'#6b4423',15,4,1,28);px(g,'#e3b448',21,17,2,2)}},
+];
+function bola(g,cx,cy,r,c){g.fillStyle=c;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill()}
+const PECA={};PECAS.forEach((p,i)=>{PECA[p.id]=p;p.img=[];for(let f=0;f<(p.anim||1);f++){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');p.d(g,sem(i*977+13),f);p.img.push(c)}});
+const imgPeca=(id,now)=>{const p=PECA[id];if(!p)return null;return p.img.length>1?p.img[Math.floor(now/450)%p.img.length]:p.img[0]};
+
+/* ======================= bonequinho chibi ======================= */
+const escurece=(hex,k)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;r=Math.round(r*k);g=Math.round(g*k);b=Math.round(b*k);return'#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)};
+function chibi(g,x,y,s,dir,passo,c){
+  const u=s/40,L='#2a2030',lw=Math.max(1,1.1*u);g.save();g.lineJoin='round';
+  g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(x,y,9*u,3*u,0,0,Math.PI*2);g.fill();
+  const flip=dir==='e';g.translate(x,y);if(flip)g.scale(-1,1);
+  const lado=dir==='e'||dir==='d',calca=escurece(c.roupa,.62);
+  const rr=(x0,y0,w,h,r,cor)=>{g.fillStyle=cor;g.strokeStyle=L;g.lineWidth=lw;g.beginPath();g.roundRect?g.roundRect(x0,y0,w,h,r):g.rect(x0,y0,w,h);g.fill();g.stroke()};
+  // pernas
+  const a=passo?(passo===1?1:-1):0;
+  if(lado){rr(-3*u+a*2*u,-8*u,4*u,7*u-Math.max(0,a)*1.2*u,1.2*u,calca);rr(-1*u-a*2*u,-8*u,4*u,7*u-Math.max(0,-a)*1.2*u,1.2*u,calca)}
+  else{rr(-5*u,-8*u,4*u,7*u-(a>0?1.5*u:0),1.2*u,calca);rr(1*u,-8*u,4*u,7*u-(a<0?1.5*u:0),1.2*u,calca)}
+  // corpo e braços
+  if(lado)rr(-2*u-a*1.5*u,-16*u,4*u,8*u,1.5*u,escurece(c.roupa,.85));
+  else{rr(-9.5*u,-16*u+a*u,3.5*u,8*u,1.5*u,escurece(c.roupa,.85));rr(6*u,-16*u-a*u,3.5*u,8*u,1.5*u,escurece(c.roupa,.85))}
+  rr(-6.5*u,-18*u,13*u,11*u,3*u,c.roupa);
+  if(lado)rr(-1*u+a*1.5*u,-16*u,4*u,8*u,1.5*u,escurece(c.roupa,.85));
+  // cabeça
+  const hy=-28*u,R=11*u;
+  g.fillStyle=c.pele;g.strokeStyle=L;g.lineWidth=lw;g.beginPath();g.arc(0,hy,R,0,Math.PI*2);g.fill();g.stroke();
+  g.fillStyle=c.cabelo;g.beginPath();
+  if(dir==='c'){g.arc(0,hy,R+.6*u,0,Math.PI*2);g.fill();g.stroke()}
+  else if(lado){g.arc(0,hy,R+.6*u,Math.PI*.62,Math.PI*1.95);g.quadraticCurveTo(2*u,hy-4*u,-3*u,hy-1*u);g.closePath();g.fill();g.stroke()}
+  else{g.arc(0,hy,R+.6*u,Math.PI*.92,Math.PI*2.08);g.quadraticCurveTo(5*u,hy-5*u,1*u,hy-2*u);g.quadraticCurveTo(-4*u,hy-6*u,-R,hy+1*u);g.closePath();g.fill();g.stroke()}
+  if(dir!=='c'){
+    g.fillStyle=L;const ey=hy+2.5*u;
+    if(lado){g.beginPath();g.ellipse(5.5*u,ey,1.3*u,2*u,0,0,7);g.fill();g.fillStyle='rgba(245,140,150,.55)';g.beginPath();g.ellipse(5*u,ey+3.5*u,1.6*u,1*u,0,0,7);g.fill()}
+    else{for(const ex of[-4*u,4*u]){g.beginPath();g.ellipse(ex,ey,1.3*u,2*u,0,0,7);g.fill()}
+      g.fillStyle='rgba(245,140,150,.55)';for(const ex of[-6.5*u,6.5*u]){g.beginPath();g.ellipse(ex,ey+3.5*u,1.6*u,1*u,0,0,7);g.fill()}}
+    g.fillStyle='#fff';if(lado){g.fillRect(5.6*u,ey-1.4*u,.8*u,.8*u)}else for(const ex of[-4*u,4*u])g.fillRect(ex+.1*u,ey-1.4*u,.8*u,.8*u);
+  }
+  g.restore();
+}
+function desenhaVis(g,ev,x,y,T,now,dir,passo){ // x = centro, y = pé (embaixo do quadrado)
+  const u=T/32;
+  switch(ev.vis){
+    case 'pessoa':chibi(g,x,y-2*u,T*1.25,dir||ev.dir||'b',passo||0,ev.cores||COR0);break;
+    case 'bau':{const x0=x-12*u,y0=y-22*u;g.fillStyle='#6b4423';g.fillRect(x0,y0,24*u,18*u);g.fillStyle='#a87644';g.fillRect(x0+u,y0+u,22*u,7*u);g.fillStyle='#e3b448';g.fillRect(x0,y0+8*u,24*u,2*u);g.fillRect(x-2*u,y0+7*u,4*u,5*u);g.fillStyle='#4e3018';g.fillRect(x0,y0+17*u,24*u,u);break}
+    case 'placa':{g.fillStyle='#6b4423';g.fillRect(x-1.5*u,y-14*u,3*u,13*u);g.fillStyle='#a87644';g.fillRect(x-11*u,y-26*u,22*u,13*u);g.fillStyle='#4e3018';for(const k of[0,4,8])g.fillRect(x-7*u,y-23*u+k*u,14*u,1.2*u);break}
+    case 'porta':{g.drawImage(PECA.porta.img[0],x-T/2,y-T,T,T);break}
+    case 'brilho':{const k=(Math.sin(now/220)+1)/2,s=(3+k*4)*u,cy=y-T/2;g.fillStyle='rgba(255,240,170,'+(.5+k*.5)+')';g.beginPath();g.moveTo(x,cy-s*2);g.lineTo(x+s*.5,cy-s*.5);g.lineTo(x+s*2,cy);g.lineTo(x+s*.5,cy+s*.5);g.lineTo(x,cy+s*2);g.lineTo(x-s*.5,cy+s*.5);g.lineTo(x-s*2,cy);g.lineTo(x-s*.5,cy-s*.5);g.closePath();g.fill();break}
+  }
+}
+const COR0={pele:'#f3c9a5',cabelo:'#4a3328',roupa:'#4f7bd8'};
+
+/* ======================= projeto ======================= */
+function mapaVazio(id,nome,w,h,chao){return{id,nome,w,h,chao:Array(w*h).fill(chao||'grama'),obj:Array(w*h).fill(''),eventos:[]}}
+function exemplo(){
+  const V=mapaVazio('vila','Vila',26,18,'grama'),B=mapaVazio('bar','Bar da Yuzu',14,11,'madeira');
+  const pc=(M,cam,x,y,id)=>{if(x>=0&&y>=0&&x<M.w&&y<M.h)M[cam][y*M.w+x]=id};
+  const ret=(M,cam,x,y,w,h,id)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)pc(M,cam,i,j,id)};
+  // vila: borda de árvores, rio a leste com ponte, caminho de terra, bar ao norte, casinha a oeste
+  for(let x=0;x<26;x++){pc(V,'obj',x,0,'arvore');pc(V,'obj',x,17,'arvore')}for(let y=0;y<18;y++){pc(V,'obj',0,y,'arvore');pc(V,'obj',25,y,'arvore')}
+  ret(V,'chao',19,1,2,16,'agua');ret(V,'chao',18,1,1,16,'areia');ret(V,'chao',21,1,1,16,'areia');ret(V,'chao',18,9,4,1,'ponte');
+  ret(V,'chao',3,9,15,1,'terra');ret(V,'chao',10,5,1,4,'terra');ret(V,'chao',22,9,3,1,'terra');
+  ret(V,'chao',7,1,8,2,'telhado');ret(V,'chao',7,3,8,2,'paredeM');pc(V,'obj',10,4,'porta');pc(V,'chao',10,4,'madeira');pc(V,'obj',8,3,'janela');pc(V,'obj',13,3,'janela');pc(V,'obj',12,4,'barril');
+  ret(V,'chao',2,11,5,2,'telhado');ret(V,'chao',2,13,5,1,'parede');pc(V,'obj',4,13,'porta');
+  ret(V,'chao',8,12,6,3,'pedra');pc(V,'obj',11,13,'lampiao');
+  for(const[x,y]of[[3,4],[5,6],[15,6],[16,13],[6,15],[14,15],[3,7]])pc(V,'obj',x,y,'arbusto');
+  for(const[x,y]of[[4,6],[16,5],[13,10],[7,11],[17,15],[22,4],[23,13]])pc(V,'chao',x,y,'flores');
+  for(const[x,y]of[[22,3],[23,6],[22,12],[24,15]])pc(V,'obj',x,y,'arvore');pc(V,'obj',23,10,'rocha');pc(V,'obj',3,15,'rocha');
+  for(let x=14;x<17;x++)pc(V,'obj',x,15,'cerca');pc(V,'obj',15,11,'flor');pc(V,'obj',6,8,'flor');
+  V.eventos=[
+    {id:'e1',nome:'Abertura',x:9,y:9,vis:'nada',quando:'auto',faz:'cena',label:'abertura'},
+    {id:'e2',nome:'Yuzu na porta',x:11,y:5,vis:'pessoa',cores:{pele:'#f6d2b2',cabelo:'#d8d2c4',roupa:'#c8553d'},dir:'b',quando:'acao',faz:'cena',label:'yuzu_porta',se:'not bar_aberto'},
+    {id:'e3',nome:'Porta do bar',x:10,y:4,vis:'nada',quando:'pisar',faz:'cena',label:'porta_bar'},
+    {id:'e4',nome:'Baú do rio',x:21,y:3,vis:'bau',quando:'acao',faz:'cena',label:'bau_rio'},
+    {id:'e5',nome:'Placa',x:9,y:10,vis:'placa',quando:'acao',faz:'cena',label:'placa'},
+    {id:'e6',nome:'Brilho',x:5,y:15,vis:'brilho',quando:'pisar',faz:'cena',label:'brilho',se:'not achou_moeda'},
+    {id:'e7',nome:'Menino da vila',x:14,y:12,vis:'pessoa',cores:{pele:'#c98e64',cabelo:'#2a2a33',roupa:'#4fae74'},dir:'b',anda:true,quando:'acao',faz:'cena',label:'menino'},
+  ];
+  // bar
+  ret(B,'chao',0,0,14,2,'paredeM');for(let y=0;y<11;y++){pc(B,'chao',0,y,'paredeM');pc(B,'chao',13,y,'paredeM')}ret(B,'chao',0,10,14,1,'paredeM');
+  pc(B,'chao',6,10,'tapete');pc(B,'chao',7,10,'tapete');ret(B,'chao',5,8,4,2,'tapete');
+  ret(B,'obj',2,3,6,1,'balcao');pc(B,'obj',1,2,'barril');pc(B,'obj',2,2,'barril');pc(B,'obj',10,2,'estante');pc(B,'obj',11,2,'estante');pc(B,'obj',4,1,'janela');pc(B,'obj',8,1,'janela');
+  for(const[x,y]of[[9,5],[10,7]]){pc(B,'obj',x,y,'mesa');pc(B,'obj',x-1,y,'cadeira');pc(B,'obj',x+1,y,'cadeira')}
+  pc(B,'obj',2,8,'vaso');pc(B,'obj',12,8,'caixa');pc(B,'obj',12,9,'barril');pc(B,'obj',1,9,'lampiao');
+  B.eventos=[
+    {id:'b1',nome:'Yuzu no balcão',x:4,y:2,vis:'pessoa',cores:{pele:'#f6d2b2',cabelo:'#d8d2c4',roupa:'#c8553d'},dir:'b',quando:'acao',faz:'cena',label:'yuzu_bar'},
+    {id:'b2',nome:'Tamaki',x:11,y:5,vis:'pessoa',cores:{pele:'#f3c9a5',cabelo:'#f2b51d',roupa:'#b9a2f0'},dir:'e',quando:'acao',faz:'cena',label:'tamaki_bar'},
+    {id:'b3',nome:'Saída',x:6,y:10,vis:'nada',quando:'pisar',faz:'ir',mapa:'vila',ix:10,iy:5},
+    {id:'b4',nome:'Saída',x:7,y:10,vis:'nada',quando:'pisar',faz:'ir',mapa:'vila',ix:10,iy:5},
+  ];
+  // obs.: no balcão, A funciona por cima do balcão (veja "alcance" no código)
+  B.ent={x:6,y:8};V.ent={x:10,y:7};
+  return{v:1,titulo:'Vila de teste',formato:'16:9',vel:190,heroi:{nome:'Kaoro',cores:{pele:'#f3c9a5',cabelo:'#3b2a22',roupa:'#4f7bd8'}},
+    inicio:{mapa:'vila',x:9,y:8},mapas:{vila:V,bar:B},roteiro:ROTEIRO_EXEMPLO};
+}
+const ROTEIRO_EXEMPLO=`### PARTE: ⚙ Definições
+titulo "Vila de teste"
+personagem tamaki "Tamaki" #e3b448 ator Tamaki
+personagem yuzu "Yuzu" #e8955a ator Yuzu
+personagem kaoro "Kaoro" #7db8ff ator Kaoro
+personagem menino "Menino" #93d67f
+item chave "Chave do bar"
+item moeda "Moeda brilhante"
+var bar_aberto = False
+var achou_moeda = False
+var suco = 0
+
+### PARTE: Vila
+label abertura:
+    tamaki "Gente, bem-vindos à vila de teste!"
+    tamaki "Anda com as setas e aperta A pra falar com o povo."
+    tamaki "O bar da Yuzu é ali em cima. Vai lá, Kaoro!"
+
+label yuzu_porta:
+    mostra yuzu
+    se tem chave:
+        yuzu (feliz) "Bah, achou a minha chave! Pode entrar, é bica."
+        larga chave
+        $ bar_aberto = True
+    senao:
+        yuzu "Ô, Kaoro! Perdi a chave do bar."
+        yuzu "Acho que deixei no baú lá do outro lado do rio."
+
+label porta_bar:
+    se bar_aberto:
+        mapa bar 6 8
+    senao:
+        "A porta está trancada."
+
+label bau_rio:
+    se tem chave or bar_aberto:
+        "O baú está vazio."
+    senao:
+        "Um baú velho, meio enterrado na areia."
+        "Dentro tem uma chave enferrujada!"
+        pega chave
+        kaoro (feliz) "Achei! Agora é levar pra tia Yuzu."
+
+label placa:
+    "Vila de Teste · Bar da Yuzu ao norte · Rio a leste"
+
+label brilho:
+    "Tem alguma coisa brilhando no chão..."
+    pega moeda
+    $ achou_moeda = True
+    kaoro (surpreso) "Uma moeda! Hoje é o meu dia."
+
+label menino:
+    menino "Dizem que tem um tesouro brilhando perto das pedras lá embaixo."
+
+### PARTE: Bar
+label yuzu_bar:
+    mostra yuzu
+    yuzu (feliz) "O que vai ser hoje, guri?"
+    menu:
+        "Um suco de bergamota":
+            $ suco += 1
+            yuzu (feliz) "Saindo! Esse é o suco número [suco] de hoje."
+        "Nada, só vim ver a Tamaki":
+            yuzu "Ela tá ali na mesa, falando sem parar."
+
+label tamaki_bar:
+    mostra tamaki
+    tamaki (animada) "Kaoro! Senta aqui, bicha, tenho fofoca."
+    se tem moeda:
+        tamaki (surpresa) "Pera... isso aí é uma moeda brilhante?"
+        menu:
+            "Dar a moeda pra ela":
+                larga moeda
+                tamaki (feliz) "Ai, que guri querido!"
+            "Guardar":
+                tamaki (emburrada) "Pão-duro."
+    senao:
+        tamaki (pensativa) "Dizem que tem coisa brilhando lá fora. Vai procurar!"
+`;
+let P=LS.get('rpg_projeto',null);if(!P||!P.mapas)P=exemplo();
+let tSalvaP;function salvaP(){clearTimeout(tSalvaP);tSalvaP=setTimeout(()=>LS.set('rpg_projeto',P),300)}
+salvaP();
+const mapa=id=>P.mapas[id];
+
+/* ======================= a ponte com a Novel ======================= */
+const ifr=$('#novel');let NV={pronta:false,fila:[],def:{labels:[],itens:{},vars:{}},checado:null};
+function novelManda(m){if(NV.pronta)ifr.contentWindow.postMessage(m,'*');else NV.fila.push(m)}
+addEventListener('message',e=>{const d=e.data;if(!d||!d.rpgNovel||e.source!==ifr.contentWindow)return;
+  if(d.rpgNovel==='pronta'){NV.pronta=true;NV.fila.splice(0).forEach(novelManda);conferir(true)}
+  else if(d.rpgNovel==='checado'){if(d.ok)NV.def={labels:d.labels,itens:d.itens,vars:d.vars};NV.checado=d;mostraConferido()}
+  else if(d.rpgNovel==='fim')fimCena(d);
+  else if(d.rpgNovel==='erro'){$('#jErroTxt').textContent='Erro no roteiro do RPG · '+d.msg;$('#jErro').style.display='block'}
+});
+ifr.src='novel.html?rpg=1';
+function conferir(quieto){NV.quieto=!!quieto;novelManda({rpg:'checar',roteiro:P.roteiro})}
+
+/* ======================= estado do jogo ======================= */
+let S=LS.get('rpg_save',null);
+function novoSave(){const i=P.inicio;return{mapa:i.mapa,x:i.x,y:i.y,dir:'b',vars:{...NV.def.vars},itens:[],feitos:{},t:Date.now()}}
+let tSalvaS;function salvaS(){clearTimeout(tSalvaS);tSalvaS=setTimeout(()=>{if(S){S.t=Date.now();LS.set('rpg_save',S)}},400)}
+const J={modo:'anda',heroi:null,rt:{},tecla:null,fade:null,cena:null};
+
+function avalia(expr){
+  if(!expr||!String(expr).trim())return true;
+  const e=String(expr).replace(/\btem\s+(\w+)/g,'__tem("$1")').replace(/\band\b/g,'&&').replace(/\bor\b/g,'||').replace(/\bnot\b/g,'!').replace(/\bTrue\b/g,'true').replace(/\bFalse\b/g,'false');
+  const V=S.vars||{},px=new Proxy({},{has:(t,k)=>typeof k==='string'&&k!=='__tem'&&!(k in globalThis),get:(t,k)=>k in V?V[k]:0});
+  try{return!!Function('V','__tem','with(V){return ('+e+')}')(px,i=>S.itens.includes(i))}catch(er){return false}
+}
+const visivel=ev=>avalia(ev.se);
+const bloqueia=ev=>['pessoa','bau','placa'].includes(ev.vis);
+function posEv(ev){const r=J.rt[ev.id];return r||ev}
+function livre(M,x,y,quem){
+  if(x<0||y<0||x>=M.w||y>=M.h)return false;const i=y*M.w+x;
+  const c=PECA[M.chao[i]],o=PECA[M.obj[i]];if(!M.chao[i]||(c&&c.bloq)||(o&&o.bloq))return false;
+  for(const ev of M.eventos){if(ev===quem||!bloqueia(ev)||!visivel(ev))continue;const p=posEv(ev);if(p.x===x&&p.y===y)return false;if(J.rt[ev.id]&&J.rt[ev.id].mov&&J.rt[ev.id].px===x&&J.rt[ev.id].py===y)return false}
+  if(quem&&J.heroi&&((J.heroi.x===x&&J.heroi.y===y)||(J.heroi.mov&&J.heroi.px===x&&J.heroi.py===y)))return false;
+  return true;
+}
+function entraMapa(id,x,y,dir){
+  const M=mapa(id);if(!M){toast('O mapa "'+id+'" não existe.');return}
+  if(x==null||y==null){const e=P.inicio.mapa===id?P.inicio:(M.ent||{x:Math.floor(M.w/2),y:Math.floor(M.h/2)});x=e.x;y=e.y}
+  S.mapa=id;S.x=x;S.y=y;if(dir)S.dir=dir;
+  J.heroi={x,y,dir:S.dir||'b',mov:null,passo:0};J.rt={};
+  M.eventos.forEach(ev=>{if(ev.vis==='pessoa'&&ev.anda)J.rt[ev.id]={x:ev.x,y:ev.y,dir:ev.dir||'b',mov:null,prox:performance.now()+800+Math.random()*1500}});
+  $('#jNome').textContent=M.nome;salvaS();
+  setTimeout(autos,120);
+}
+function autos(){if(J.modo!=='anda')return;const M=mapa(S.mapa);
+  for(const ev of M.eventos)if(ev.quando==='auto'&&!S.feitos[S.mapa+'/'+ev.id]&&visivel(ev)){S.feitos[S.mapa+'/'+ev.id]=1;dispara(ev);return}}
+function dispara(ev){
+  if(ev.faz==='ir'){vaiPara(ev.mapa,ev.ix,ev.iy);return}
+  if(!ev.label){toast('Este evento ainda não tem label.');return}
+  if(NV.def.labels.length&&!NV.def.labels.includes(ev.label)){toast('O label "'+ev.label+'" não existe no roteiro.');return}
+  J.modo='cena';J.cena=ev;J.tecla=null;soltaDpad();$('#jogo').classList.add('cena');
+  novelManda({rpg:'cena',roteiro:P.roteiro,label:ev.label,vars:S.vars,itens:S.itens,formato:P.formato});
+}
+function fimCena(d){
+  S.vars=d.vars||S.vars;S.itens=d.itens||S.itens;$('#jogo').classList.remove('cena');J.cena=null;J.modo='anda';salvaS();
+  if(d.mapa){vaiPara(d.mapa.mapa,d.mapa.x,d.mapa.y);return}
+  setTimeout(autos,60);
+}
+function vaiPara(id,x,y){if(!mapa(id)){toast('O mapa "'+id+'" não existe.');return}
+  J.modo='troca';J.fade={t0:performance.now(),feito:false,id,x,y}}
+$('#jErroOk').onclick=()=>{$('#jErro').style.display='none';novelManda({rpg:'fechar'});$('#jogo').classList.remove('cena');J.modo='anda';J.cena=null};
+$('#jErroRot').onclick=()=>{$('#jErro').style.display='none';novelManda({rpg:'fechar'});$('#jogo').classList.remove('cena');J.modo='anda';abreRoteiro()};
+
+/* ======================= movimento ======================= */
+function tenta(dir){
+  const h=J.heroi,M=mapa(S.mapa);h.dir=dir;S.dir=dir;const[dx,dy]=DIRS[dir],nx=h.x+dx,ny=h.y+dy;
+  if(!livre(M,nx,ny,null))return false;
+  h.mov={t0:performance.now(),fx:h.x,fy:h.y};h.px=h.x;h.py=h.y;h.x=nx;h.y=ny;h.passo=h.passo===1?2:1;S.x=nx;S.y=ny;salvaS();return true;
+}
+function chegou(){const M=mapa(S.mapa),h=J.heroi;
+  for(const ev of M.eventos)if(ev.quando==='pisar'&&ev.x===h.x&&ev.y===h.y&&visivel(ev)){dispara(ev);return true}return false}
+function acao(){
+  if(J.modo!=='anda'||J.heroi.mov)return;const h=J.heroi,M=mapa(S.mapa),[dx,dy]=DIRS[h.dir];
+  const alvos=[[h.x+dx,h.y+dy]];const o=PECA[M.obj[(h.y+dy)*M.w+h.x+dx]];if(o&&o.id==='balcao')alvos.push([h.x+2*dx,h.y+2*dy]); // fala por cima do balcão
+  for(const[ax,ay]of alvos)for(const ev of M.eventos){if(ev.quando!=='acao'||!visivel(ev))continue;const p=posEv(ev);
+    if(p.x===ax&&p.y===ay){if(ev.vis==='pessoa'){const vira={b:'c',c:'b',e:'d',d:'e'}[h.dir];if(J.rt[ev.id])J.rt[ev.id].dir=vira;else J.rt[ev.id]={x:ev.x,y:ev.y,dir:vira,fixo:true}}dispara(ev);return}}
+  for(const ev of M.eventos)if(ev.quando==='acao'&&visivel(ev)&&ev.x===h.x&&ev.y===h.y){dispara(ev);return}
+}
+function andaNPCs(now){const M=mapa(S.mapa);
+  for(const ev of M.eventos){const r=J.rt[ev.id];if(!r||r.fixo||!ev.anda||!visivel(ev))continue;
+    if(r.mov&&now-r.mov.t0>=P.vel*1.4)r.mov=null;
+    if(!r.mov&&now>r.prox&&J.modo==='anda'){r.prox=now+1200+Math.random()*2200;const d='bcde'[Math.floor(Math.random()*4)],[dx,dy]=DIRS[d];r.dir=d;
+      const nx=r.x+dx,ny=r.y+dy;if(Math.abs(nx-ev.x)<=2&&Math.abs(ny-ev.y)<=2&&livre(M,nx,ny,ev)){r.mov={t0:now,fx:r.x,fy:r.y};r.px=r.x;r.py=r.y;r.x=nx;r.y=ny;r.passo=r.passo===1?2:1}}}
+}
+
+/* ======================= desenho do jogo ======================= */
+const cv=$('#cv'),cx=cv.getContext('2d');let W=1280,H=720,T=64;
+function ajusta(){[W,H]=P.formato==='9:16'?[720,1280]:[1280,720];cv.width=W;cv.height=H;T=64}
+function interp(o,now,dur){if(!o.mov)return{x:o.x,y:o.y,p:1};const p=Math.min(1,(now-o.mov.t0)/dur);return{x:o.mov.fx+(o.x-o.mov.fx)*p,y:o.mov.fy+(o.y-o.mov.fy)*p,p}}
+function desenhaMapa(g,M,now,T,ox,oy,c0,c1,r0,r1,extras){
+  g.imageSmoothingEnabled=false;
+  for(let y=r0;y<=r1;y++)for(let x=c0;x<=c1;x++){const im=imgPeca(M.chao[y*M.w+x],now);if(im)g.drawImage(im,ox+x*T,oy+y*T,T,T);else{g.fillStyle='#0b0d13';g.fillRect(ox+x*T,oy+y*T,T,T)}}
+  for(let y=r0;y<=r1;y++){
+    for(let x=c0;x<=c1;x++){const im=imgPeca(M.obj[y*M.w+x],now);if(im)g.drawImage(im,ox+x*T,oy+y*T,T,T)}
+    if(extras)for(const e of extras)if(Math.round(e.y)===y)e.d();
+  }
+}
+function quadroJogo(now){
+  const M=mapa(S.mapa),h=J.heroi;if(!M||!h)return;
+  // passo
+  if(h.mov&&now-h.mov.t0>=P.vel){h.mov=null;if(chegou()){}}
+  if(!h.mov&&J.modo==='anda'&&J.tecla){if(!tenta(J.tecla))h.passo=0}
+  if(!h.mov&&!J.tecla)h.passo=0;
+  andaNPCs(now);
+  // câmera
+  const hp=interp(h,now,P.vel);let camX=(hp.x+.5)*T-W/2,camY=(hp.y+.5)*T-H/2;
+  const mw=M.w*T,mh=M.h*T;camX=mw<=W?(mw-W)/2:Math.max(0,Math.min(mw-W,camX));camY=mh<=H?(mh-H)/2:Math.max(0,Math.min(mh-H,camY));
+  camX=Math.round(camX);camY=Math.round(camY);
+  cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#0b0d13';cx.fillRect(0,0,W,H);
+  const c0=Math.max(0,Math.floor(camX/T)),c1=Math.min(M.w-1,Math.floor((camX+W)/T)),r0=Math.max(0,Math.floor(camY/T)),r1=Math.min(M.h-1,Math.floor((camY+H)/T)+1);
+  const ex=[];
+  for(const ev of M.eventos){if(ev.vis==='nada'||!visivel(ev))continue;const r=J.rt[ev.id],q=r?interp(r,now,P.vel*1.4):{x:ev.x,y:ev.y,p:1};
+    const passo=r&&r.mov?(q.p<.5?r.passo:0):0;ex.push({y:q.y,d:()=>desenhaVis(cx,ev,-camX+(q.x+.5)*T,-camY+(q.y+1)*T,T,now,r?r.dir:ev.dir,passo)})}
+  ex.push({y:hp.y,d:()=>chibi(cx,-camX+(hp.x+.5)*T,-camY+(hp.y+1)*T-2*T/32,T*1.25,h.dir,h.mov&&hp.p<.6?h.passo:0,P.heroi.cores)});
+  ex.sort((a,b)=>a.y-b.y);
+  desenhaMapa(cx,M,now,T,-camX,-camY,c0,c1,r0,r1,ex);
+  // troca de mapa (escurece, troca, clareia)
+  if(J.fade){const p=(now-J.fade.t0)/300;if(p>=1&&!J.fade.feito){J.fade.feito=true;entraMapa(J.fade.id,J.fade.x,J.fade.y)}
+    const a=p<1?p:Math.max(0,2-p);cx.fillStyle='rgba(0,0,0,'+a+')';cx.fillRect(0,0,W,H);if(p>=2){J.fade=null;J.modo='anda';setTimeout(autos,50)}}
+  // gravação: a cena da Novel entra por cima
+  if(GR.rec&&J.modo==='cena'){try{const nc=ifr.contentDocument&&ifr.contentDocument.getElementById('cv');if(nc&&nc.width)cx.drawImage(nc,0,0,W,H)}catch(e){}}
+}
+function loop(now){requestAnimationFrame(loop);if(TELA==='jogo'&&!document.hidden)quadroJogo(now);else if(TELA==='editor')desenhaEditor(now)}
+requestAnimationFrame(loop);
+
+/* controles */
+let dpadAtivo=null;
+function soltaDpad(){dpadAtivo=null;document.querySelectorAll('.dpad button').forEach(b=>b.classList.remove('ap'))}
+function dpadEm(e){const el=document.elementFromPoint(e.clientX,e.clientY);const b=el&&el.closest&&el.closest('.dpad button');
+  document.querySelectorAll('.dpad button').forEach(x=>x.classList.toggle('ap',x===b));J.tecla=b?b.dataset.d:null}
+const dp=$('#dpad');
+dp.addEventListener('pointerdown',e=>{e.preventDefault();dp.setPointerCapture(e.pointerId);dpadAtivo=e.pointerId;dpadEm(e)});
+dp.addEventListener('pointermove',e=>{if(e.pointerId===dpadAtivo)dpadEm(e)});
+const fimDp=e=>{if(e.pointerId!==dpadAtivo)return;soltaDpad();J.tecla=null};dp.addEventListener('pointerup',fimDp);dp.addEventListener('pointercancel',fimDp);
+$('#bA').addEventListener('pointerdown',e=>{e.preventDefault();acao()});
+const TECLAS={ArrowUp:'c',ArrowDown:'b',ArrowLeft:'e',ArrowRight:'d',w:'c',s:'b',a:'e',d:'d',W:'c',S:'b',A:'e',D:'d'};
+addEventListener('keydown',e=>{if(TELA!=='jogo'||J.modo==='cena')return;if(e.target.closest&&e.target.closest('input,textarea,select'))return;
+  if(TECLAS[e.key]){J.tecla=TECLAS[e.key];e.preventDefault()}else if(e.key===' '||e.key==='Enter'||e.key==='z'){acao();e.preventDefault()}});
+addEventListener('keyup',e=>{if(TECLAS[e.key]===J.tecla)J.tecla=null});
+$('#jMenu').onclick=()=>{if(GR.rec)paraGravar();abreMenu()};
+$('#jOlho').onclick=()=>$('#jogo').classList.toggle('limpo');
+$('#jItens').onclick=()=>{const it=S.itens;$('#itLista').innerHTML=it.length?it.map(i=>'<div class="chip" style="display:inline-block;margin:.2rem">'+esc(NV.def.itens[i]||i)+'</div>').join(''):'<p class="nota">Nada na mochila ainda.</p>';$('#dItens').showModal()};
+$('#itOk').onclick=()=>$('#dItens').close();
+
+/* gravação (mapa + cena da Novel + som das cenas) → Biblioteca */
+const GR={rec:null,ped:[],t:null};
+function tipoVideo(){for(const t of['video/mp4;codecs=avc1','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t;return''}
+async function gravar(){
+  if(!window.MediaRecorder||!cv.captureStream)return toast('Este navegador não grava vídeo.');
+  const tr=[...cv.captureStream(30).getVideoTracks()];
+  try{const f=ifr.contentWindow.__rpgAudio;const st=f&&await f();if(st)tr.push(...st.getAudioTracks())}catch(e){}
+  const tipo=tipoVideo();GR.ped=[];
+  try{GR.rec=new MediaRecorder(new MediaStream(tr),tipo?{mimeType:tipo,videoBitsPerSecond:6e6}:{})}catch(e){GR.rec=null;return toast('Não consegui gravar: '+e.message)}
+  GR.rec.ondataavailable=e=>{if(e.data&&e.data.size)GR.ped.push(e.data)};GR.rec.onstop=fimGravar;GR.rec.start(1000);GR.t0=Date.now();
+  const b=$('#jGravar');b.classList.add('rec');clearInterval(GR.t);GR.t=setInterval(()=>{const s=Math.floor((Date.now()-GR.t0)/1000);b.textContent='■ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
+  toast('Gravando. Toque em ■ para parar.');
+}
+function paraGravar(){if(GR.rec&&GR.rec.state!=='inactive')GR.rec.stop()}
+async function fimGravar(){
+  clearInterval(GR.t);const b=$('#jGravar');b.textContent='⏺';b.classList.remove('rec');
+  const tipo=(GR.rec.mimeType||'video/webm').split(';')[0],blob=new Blob(GR.ped,{type:tipo});GR.rec=null;GR.ped=[];
+  if(!blob.size)return toast('A gravação saiu vazia.');
+  const nome=(P.titulo||'RPG')+' · '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+  try{await paraBiblioteca(blob,nome);toast('Vídeo guardado na Biblioteca.',3500)}
+  catch(e){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rpg.'+(tipo.includes('mp4')?'mp4':'webm');document.body.appendChild(a);a.click();a.remove();toast('Não deu para guardar na Biblioteca; baixei o vídeo.')}
+}
+function paraBiblioteca(blob,nome){return new Promise((ok,no)=>{const r=indexedDB.open('tamaki-biblioteca',1);
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('itens'))r.result.createObjectStore('itens',{keyPath:'id'})};r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const db=r.result,id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),t=db.transaction('itens','readwrite');
+    t.objectStore('itens').put({id,origem:'rpg',tipo:'video',nome,texto:'',mime:(blob.type||'').split(';')[0],tamanho:blob.size,criado:Date.now(),blob});
+    t.oncomplete=()=>{db.close();try{const c=new BroadcastChannel('tamaki-biblioteca');c.postMessage({novo:id});c.close()}catch(e){}ok(id)};t.onerror=()=>no(t.error)}})}
+$('#jGravar').onclick=()=>GR.rec?paraGravar():gravar();
+
+/* ======================= menu ======================= */
+function abreMenu(){
+  $('#mTitulo').textContent=P.titulo||'RPG';
+  $('#mJogar').disabled=!S;$('#mJogar').style.display=S?'':'none';
+  $('#mInfo').textContent=S&&mapa(S.mapa)?'Salvo em '+mapa(S.mapa).nome+' · '+new Date(S.t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(S.itens.length?' · '+S.itens.length+' item(ns)':''):'';
+  tela('menu');
+}
+function jogar(){ajusta();if(!S||!mapa(S.mapa))S=novoSave();J.modo='anda';tela('jogo');entraMapa(S.mapa,S.x,S.y,S.dir)}
+$('#mJogar').onclick=jogar;
+$('#mNovo').onclick=()=>{if(S&&!confirm('Começar do zero? O jogo salvo some.'))return;S=novoSave();jogar()};
+$('#mEditar').onclick=()=>abreEditor();
+$('#mRoteiro').onclick=()=>abreRoteiro();
+$('#mExemplo').onclick=()=>{if(!confirm('Trocar o projeto atual pelo exemplo? Baixe o projeto antes, se quiser guardar.'))return;P=exemplo();S=null;LS.set('rpg_save',null);localStorage.removeItem('rpg_save');salvaP();conferir(true);abreMenu();toast('Exemplo de volta.')};
+$('#mBaixar').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(P)],{type:'application/json'}));a.download=(P.titulo||'rpg').replace(/[^\wÀ-ú -]+/g,'').trim()+'.rpg.json';document.body.appendChild(a);a.click();a.remove()};
+$('#mAbrir').onclick=()=>$('#mArq').click();
+$('#mArq').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!o.mapas||!o.inicio)throw new Error('não é um projeto do RPG');
+  if(!confirm('Abrir "'+(o.titulo||f.name)+'"? O projeto atual será trocado.'))return;P=o;S=null;localStorage.removeItem('rpg_save');salvaP();conferir(true);abreMenu();toast('Projeto aberto.')}catch(er){toast('Não consegui abrir: '+er.message)}};
+// herói
+function prevHeroi(){const c=$('#hPrev'),g=c.getContext('2d');g.clearRect(0,0,96,120);chibi(g,48,112,96,'b',0,{pele:$('#hPele').value,cabelo:$('#hCabelo').value,roupa:$('#hRoupa').value})}
+$('#mHeroi').onclick=()=>{const h=P.heroi;$('#hTitulo').value=P.titulo||'';$('#hNome').value=h.nome||'';$('#hPele').value=h.cores.pele;$('#hCabelo').value=h.cores.cabelo;$('#hRoupa').value=h.cores.roupa;$('#hFormato').value=P.formato;$('#hVel').value=String(P.vel);prevHeroi();$('#dHeroi').showModal()};
+['hPele','hCabelo','hRoupa'].forEach(id=>$('#'+id).oninput=prevHeroi);
+$('#hOk').onclick=()=>{P.titulo=$('#hTitulo').value.trim()||'RPG';P.heroi={nome:$('#hNome').value.trim()||'Herói',cores:{pele:$('#hPele').value,cabelo:$('#hCabelo').value,roupa:$('#hRoupa').value}};P.formato=$('#hFormato').value;P.vel=+$('#hVel').value;salvaP();$('#dHeroi').close();abreMenu()};
+
+/* ======================= roteiro ======================= */
+function abreRoteiro(){$('#rTexto').value=P.roteiro||'';tela('roteiro');conferir(false)}
+let tR;$('#rTexto').oninput=()=>{P.roteiro=$('#rTexto').value;salvaP();clearTimeout(tR);tR=setTimeout(()=>conferir(false),900)};
+$('#rVolta').onclick=()=>{P.roteiro=$('#rTexto').value;salvaP();abreMenu()};
+$('#rConf').onclick=()=>conferir(false);
+$('#rNovel').onclick=()=>{const t=LS.get('nv_roteiro',null);if(!t)return toast('A Novel ainda não tem roteiro neste aparelho.');
+  if(!confirm('Trocar o roteiro do RPG pelo que está aberto na Novel? (o de agora fica guardado como "rpg_roteiro_antes")'))return;
+  LS.set('rpg_roteiro_antes',P.roteiro);P.roteiro=t;$('#rTexto').value=t;salvaP();conferir(false)};
+$('#rAjuda').onclick=()=>$('#dAjuda').showModal();$('#ajOk').onclick=()=>$('#dAjuda').close();
+function usados(){const u={};for(const M of Object.values(P.mapas))for(const ev of M.eventos)if(ev.faz==='cena'&&ev.label)(u[ev.label]=u[ev.label]||[]).push(M.nome+' · '+(ev.nome||'evento'));return u}
+function mostraConferido(){
+  const d=NV.checado;if(!d||TELA!=='roteiro')return;const box=$('#rInfo');
+  if(!d.ok){box.innerHTML='<p class="no">⚠ '+esc(d.msg)+'</p>';return}
+  const u=usados(),falta=Object.keys(u).filter(l=>!d.labels.includes(l));
+  box.innerHTML='<p class="ok">✔ Roteiro certo. '+d.labels.length+' cenas (labels):</p><div class="chips">'+d.labels.map(l=>'<span class="chip" title="'+esc((u[l]||['nenhum evento usa']).join(', '))+'">'+esc(l)+(u[l]?' · '+u[l].length+'📍':'')+'</span>').join('')+'</div>'
+    +(falta.length?'<p class="no" style="margin-top:.5rem">Eventos pedindo label que não existe: '+falta.map(l=>'<b>'+esc(l)+'</b> ('+esc(u[l].join(', '))+')').join(' · ')+'</p>':'');
+}
+
+/* ======================= editor de mapas ======================= */
+const E={mapa:null,f:'pintar',cam:'chao',peca:{chao:'grama',obj:'arvore'},z:36,desfaz:[],pass:false,toque:null,movendo:null,cel:null};
+const ecv=$('#ecv'),ecx=ecv.getContext('2d');
+function abreEditor(id){E.mapa=id||E.mapa||(S&&S.mapa)||P.inicio.mapa;if(!mapa(E.mapa))E.mapa=Object.keys(P.mapas)[0];listaMapas();paleta();ferr();tela('editor');tamEditor()}
+function listaMapas(){$('#eMapa').innerHTML=Object.values(P.mapas).map(M=>'<option value="'+esc(M.id)+'"'+(M.id===E.mapa?' selected':'')+'>'+esc(M.nome)+' ('+esc(M.id)+')</option>').join('')}
+$('#eMapa').onchange=e=>{E.mapa=e.target.value;E.desfaz=[];tamEditor()};
+function tamEditor(){const M=mapa(E.mapa);ecv.width=M.w*32;ecv.height=M.h*32;ecv.style.width=M.w*E.z+'px';ecv.style.height=M.h*E.z+'px'}
+$('#eZm').onclick=()=>{E.z=Math.max(14,E.z-6);tamEditor()};$('#eZp').onclick=()=>{E.z=Math.min(80,E.z+6);tamEditor()};
+function paleta(){
+  $('#pal').innerHTML='';PECAS.filter(p=>p.cam===E.cam).forEach(p=>{const b=document.createElement('button');b.className=E.peca[E.cam]===p.id?'on':'';b.title=p.nome+(p.bloq?' (não passa)':'');
+    const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(p.img[0],0,0);b.append(c,document.createTextNode(p.nome+(p.bloq?' 🚫':'')));
+    b.onclick=()=>{E.peca[E.cam]=p.id;if(!['pintar','balde'].includes(E.f))E.f='pintar';paleta();ferr()};$('#pal').appendChild(b)});
+}
+const DICAS={mover:'Arraste para olhar o mapa.',pintar:'Toque ou arraste para pintar a peça escolhida.',balde:'Toque para encher a área igual com a peça escolhida.',apagar:'Arraste para apagar a camada escolhida (Chão ou Objetos).',evento:'Toque num lugar para criar ou editar um evento (pessoa, baú, porta…).',inicio:'Toque onde o herói começa o jogo.'};
+function ferr(){document.querySelectorAll('#eFerr [data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===E.f));$('#eCamChao').classList.toggle('on',E.cam==='chao');$('#eCamObj').classList.toggle('on',E.cam==='obj');$('#ePass').classList.toggle('on',E.pass);
+  ecv.style.touchAction=E.f==='mover'?'auto':'none';$('#eDica').textContent=(E.movendo?'Toque no novo lugar do evento.':DICAS[E.f])+(E.cel?' · coluna '+E.cel[0]+', linha '+E.cel[1]:'')}
+document.querySelectorAll('#eFerr [data-f]').forEach(b=>b.onclick=()=>{E.f=b.dataset.f;E.movendo=null;ferr()});
+$('#eCamChao').onclick=()=>{E.cam='chao';paleta();ferr()};$('#eCamObj').onclick=()=>{E.cam='obj';paleta();ferr()};$('#ePass').onclick=()=>{E.pass=!E.pass;ferr()};
+$('#eVolta').onclick=()=>abreMenu();
+$('#eTestar').onclick=()=>{if(!S)S=novoSave();const M=mapa(E.mapa);const e=P.inicio.mapa===M.id?P.inicio:(M.ent||{x:Math.floor(M.w/2),y:Math.floor(M.h/2)});ajusta();J.modo='anda';tela('jogo');entraMapa(M.id,e.x,e.y)};
+function guardaDesfaz(){const M=mapa(E.mapa);E.desfaz.push(JSON.stringify({chao:M.chao,obj:M.obj,eventos:M.eventos,inicio:P.inicio}));if(E.desfaz.length>40)E.desfaz.shift()}
+$('#eDesfaz').onclick=()=>{const s=E.desfaz.pop();if(!s)return toast('Nada para desfazer.');const o=JSON.parse(s),M=mapa(E.mapa);M.chao=o.chao;M.obj=o.obj;M.eventos=o.eventos;P.inicio=o.inicio;salvaP()};
+function celula(e){const r=ecv.getBoundingClientRect(),M=mapa(E.mapa);const x=Math.floor((e.clientX-r.left)/r.width*M.w),y=Math.floor((e.clientY-r.top)/r.height*M.h);return x>=0&&y>=0&&x<M.w&&y<M.h?[x,y]:null}
+function pinta([x,y]){const M=mapa(E.mapa),i=y*M.w+x;if(E.f==='apagar'){M[E.cam][i]=E.cam==='chao'?'grama':''}else M[E.cam][i]=E.peca[E.cam]}
+function balde([x,y]){const M=mapa(E.mapa),A=M[E.cam],de=A[y*M.w+x],para=E.peca[E.cam];if(de===para)return;const pilha=[[x,y]];
+  while(pilha.length){const[a,b]=pilha.pop();if(a<0||b<0||a>=M.w||b>=M.h||A[b*M.w+a]!==de)continue;A[b*M.w+a]=para;pilha.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+ecv.addEventListener('pointerdown',e=>{const c=celula(e);if(!c)return;E.cel=c;
+  if(E.movendo){guardaDesfaz();const ev=mapa(E.mapa).eventos.find(v=>v.id===E.movendo);if(ev){ev.x=c[0];ev.y=c[1]}E.movendo=null;salvaP();ferr();return}
+  if(E.f==='mover'){ferr();return}
+  e.preventDefault();ecv.setPointerCapture(e.pointerId);
+  if(E.f==='pintar'||E.f==='apagar'){guardaDesfaz();E.toque=e.pointerId;pinta(c)}
+  else if(E.f==='balde'){guardaDesfaz();balde(c)}
+  else if(E.f==='inicio'){guardaDesfaz();P.inicio={mapa:E.mapa,x:c[0],y:c[1]};toast('O jogo começa aqui.')}
+  else if(E.f==='evento'){abreEvento(c)}
+  salvaP();ferr()});
+ecv.addEventListener('pointermove',e=>{if(e.pointerId!==E.toque)return;const c=celula(e);if(c){pinta(c);E.cel=c}});
+const fimE=e=>{if(e.pointerId===E.toque){E.toque=null;salvaP();ferr()}};ecv.addEventListener('pointerup',fimE);ecv.addEventListener('pointercancel',fimE);
+const ICONE={pessoa:'🧍',bau:'🧰',placa:'🪧',porta:'🚪',brilho:'✨',nada:'👻'};
+function desenhaEditor(now){
+  const M=mapa(E.mapa);if(!M)return;if(ecv.width!==M.w*32)tamEditor();
+  ecx.setTransform(1,0,0,1,0,0);ecx.clearRect(0,0,ecv.width,ecv.height);
+  desenhaMapa(ecx,M,now,32,0,0,0,M.w-1,0,M.h-1,null);
+  if(E.pass){ecx.fillStyle='rgba(224,98,90,.38)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const i=y*M.w+x,c=PECA[M.chao[i]],o=PECA[M.obj[i]];if(!M.chao[i]||(c&&c.bloq)||(o&&o.bloq))ecx.fillRect(x*32,y*32,32,32)}}
+  ecx.strokeStyle='rgba(255,255,255,.09)';ecx.lineWidth=1;ecx.beginPath();for(let x=0;x<=M.w;x++){ecx.moveTo(x*32+.5,0);ecx.lineTo(x*32+.5,M.h*32)}for(let y=0;y<=M.h;y++){ecx.moveTo(0,y*32+.5);ecx.lineTo(M.w*32,y*32+.5)}ecx.stroke();
+  for(const ev of M.eventos){if(ev.vis!=='nada')desenhaVis(ecx,ev,ev.x*32+16,ev.y*32+32,32,now,ev.dir,0);
+    ecx.strokeStyle=ev.id===E.movendo?'#fff':'#e3b448';ecx.setLineDash([4,3]);ecx.strokeRect(ev.x*32+1.5,ev.y*32+1.5,29,29);ecx.setLineDash([]);
+    ecx.font='14px sans-serif';ecx.textAlign='left';ecx.textBaseline='top';ecx.fillText(ev.faz==='ir'?'➡️':ev.quando==='auto'?'⚡':ev.quando==='pisar'?'👣':'',ev.x*32+1,ev.y*32+1);if(ev.vis==='nada')ecx.fillText(ICONE.nada,ev.x*32+9,ev.y*32+12)}
+  if(P.inicio.mapa===M.id){ecx.font='20px sans-serif';ecx.textAlign='center';ecx.textBaseline='middle';ecx.fillText('🏁',P.inicio.x*32+16,P.inicio.y*32+16)}
+  if(E.cel){ecx.strokeStyle='#fff';ecx.lineWidth=2;ecx.strokeRect(E.cel[0]*32+1,E.cel[1]*32+1,30,30)}
+}
+// mapas
+$('#eNovo').onclick=()=>{const nome=prompt('Nome do mapa novo:','Casa');if(!nome)return;let id=nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'mapa';
+  let k=id,n=2;while(P.mapas[k])k=id+n++;P.mapas[k]=mapaVazio(k,nome,20,14,'grama');E.mapa=k;E.desfaz=[];salvaP();listaMapas();tamEditor();toast('Mapa "'+nome+'" criado. No roteiro: mapa '+k+' x y')};
+$('#eCfg').onclick=()=>{const M=mapa(E.mapa);$('#mpNome').value=M.nome;$('#mpId').value=M.id;$('#mpW').value=M.w;$('#mpH').value=M.h;$('#dMapa').showModal()};
+$('#mpOk').onclick=()=>{const M=mapa(E.mapa);M.nome=$('#mpNome').value.trim()||M.nome;const w=Math.max(6,Math.min(80,+$('#mpW').value||M.w)),h=Math.max(6,Math.min(80,+$('#mpH').value||M.h));
+  if(w!==M.w||h!==M.h){guardaDesfaz();const ch=Array(w*h).fill('grama'),ob=Array(w*h).fill('');for(let y=0;y<Math.min(h,M.h);y++)for(let x=0;x<Math.min(w,M.w);x++){ch[y*w+x]=M.chao[y*M.w+x];ob[y*w+x]=M.obj[y*M.w+x]}
+    M.w=w;M.h=h;M.chao=ch;M.obj=ob;M.eventos=M.eventos.filter(ev=>ev.x<w&&ev.y<h)}
+  salvaP();listaMapas();tamEditor();$('#dMapa').close()};
+$('#mpApagar').onclick=()=>{if(Object.keys(P.mapas).length<2)return toast('Precisa ter pelo menos um mapa.');if(P.inicio.mapa===E.mapa)return toast('O jogo começa neste mapa. Mude o 🏁 Início antes.');
+  if(!confirm('Apagar o mapa "'+mapa(E.mapa).nome+'"?'))return;delete P.mapas[E.mapa];E.mapa=Object.keys(P.mapas)[0];salvaP();listaMapas();tamEditor();$('#dMapa').close()};
+
+/* eventos */
+let evAberto=null;
+function abreEvento([x,y]){
+  const M=mapa(E.mapa);let ev=M.eventos.find(v=>v.x===x&&v.y===y);const novo=!ev;
+  if(novo){let n=1;while(M.eventos.some(v=>v.id==='e'+n))n++;ev={id:'e'+n,nome:'',x,y,vis:'pessoa',cores:{...COR0},dir:'b',quando:'acao',faz:'cena',label:''}}
+  evAberto={ev,novo};
+  $('#evTit').textContent=(novo?'Novo evento':'Evento')+' · coluna '+x+', linha '+y;
+  $('#evNome').value=ev.nome||'';$('#evVis').value=ev.vis;$('#evQuando').value=ev.quando;$('#evFaz').value=ev.faz;$('#evLabel').value=ev.label||'';$('#evSe').value=ev.se||'';
+  const c=ev.cores||COR0;$('#evPele').value=c.pele;$('#evCabelo').value=c.cabelo;$('#evRoupa').value=c.roupa;$('#evDir').value=ev.dir||'b';$('#evAnda').checked=!!ev.anda;
+  $('#evLabels').innerHTML=NV.def.labels.map(l=>'<option value="'+esc(l)+'">').join('');
+  $('#evMapa').innerHTML=Object.values(P.mapas).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.nome)+'</option>').join('');$('#evMapa').value=ev.mapa||E.mapa;$('#evX').value=ev.ix??'';$('#evY').value=ev.iy??'';
+  $('#evApagar').style.display=$('#evMover').style.display=novo?'none':'';
+  evMostra();$('#dEv').showModal();
+}
+function evMostra(){$('#evPessoa').style.display=$('#evVis').value==='pessoa'?'':'none';const ir=$('#evFaz').value==='ir';$('#evCena').style.display=ir?'none':'';$('#evIr').style.display=ir?'':'none';
+  const l=$('#evLabel').value.trim();$('#evLabelAviso').textContent=!l?'':NV.def.labels.includes(l)?'✔ existe no roteiro':'⚠ ainda não existe no roteiro (escreva "label '+l+':" no 📜 Roteiro)'}
+['evVis','evFaz','evLabel'].forEach(id=>$('#'+id).addEventListener('input',evMostra));
+$('#evOk').onclick=()=>{const{ev,novo}=evAberto,M=mapa(E.mapa);guardaDesfaz();
+  Object.assign(ev,{nome:$('#evNome').value.trim(),vis:$('#evVis').value,quando:$('#evQuando').value,faz:$('#evFaz').value,label:$('#evLabel').value.trim(),se:$('#evSe').value.trim(),
+    cores:{pele:$('#evPele').value,cabelo:$('#evCabelo').value,roupa:$('#evRoupa').value},dir:$('#evDir').value,anda:$('#evAnda').checked,mapa:$('#evMapa').value,
+    ix:$('#evX').value===''?null:+$('#evX').value,iy:$('#evY').value===''?null:+$('#evY').value});
+  if(novo)M.eventos.push(ev);salvaP();$('#dEv').close()};
+$('#evApagar').onclick=()=>{const M=mapa(E.mapa);guardaDesfaz();M.eventos=M.eventos.filter(v=>v!==evAberto.ev);salvaP();$('#dEv').close()};
+$('#evMover').onclick=()=>{E.movendo=evAberto.ev.id;$('#dEv').close();ferr()};
+
+/* ======================= início ======================= */
+(async()=>{try{await document.fonts.load('700 30px "Chakra Petch"')}catch(e){}abreMenu()})();
+</script>
+</body>
+</html>
