@@ -41,6 +41,8 @@ input[type=text],input[type=password],input[type=number],select{padding:.6em;bor
 
 /* jogo */
 #jogo{flex-direction:column;background:#000}
+body.rpg,body.rpg #jogo{background:transparent}
+body.rpg #barra{top:auto;bottom:.5rem}
 #palco{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;-webkit-user-select:none}
 #cv{display:block;max-width:100%;max-height:100%;width:auto;height:auto;touch-action:manipulation}
 #hud{position:absolute;top:.5rem;left:.5rem;display:flex;gap:.35rem;flex-wrap:wrap;pointer-events:none;max-width:46%}
@@ -479,6 +481,7 @@ const salvaCfg=()=>LS.set('nv_cfg',CFG);
 
 class ErroScript extends Error{constructor(n,msg){super(msg);this.linha=n}}
 const POS={esquerda:22,left:22,centro:50,meio:50,center:50,direita:78,right:78};
+const RPGM=new URLSearchParams(location.search).has('rpg'); // Novel aberta dentro da aba RPG: toca uma cena e devolve o controle pro mapa
 const G={prog:null,st:null,hash:'',tela:'',modo:null,fala:null,alvos:[],areas:[],auto:false,skip:false,lupa:false,hist:[],rec:null,gestaoManual:false};
 const V={trans:null,cam:null,shake:null,flash:null,entra:{},pulso:0};
 
@@ -538,6 +541,7 @@ function parse(src){
     if(/^(?:gestao|gestão)$/.test(t))return{t:'gestao',n};
     if(m=t.match(/^(?:pega|ganha)\s+(\w+)$/))return{t:'pega',it:m[1],n};
     if(m=t.match(/^(?:larga|perde|usa)\s+(\w+)$/))return{t:'larga',it:m[1],n};
+    if(m=t.match(/^mapa\s+(\w+)(?:\s+(\d+)\s+(\d+))?$/))return{t:'mapa',mapa:m[1],x:m[2]!=null?+m[2]:null,y:m[3]!=null?+m[3]:null,n};
     if(m=t.match(/^espera\s+(\d+(?:\.\d+)?)s?$/))return{t:'espera',s:+m[1],n};
     if(m=t.match(/^treme(?:\s+(forte|fraco))?$/))return{t:'treme',f:m[1]==='forte'?26:m[1]==='fraco'?6:14,n};
     if(m=t.match(/^flash(?:\s+(branco|vermelho|preto|ouro))?$/))return{t:'flash',c:{vermelho:'#d02828',preto:'#000',ouro:'#e3b448'}[m[1]]||'#fff',n};
@@ -795,7 +799,7 @@ function run(){
       const blk=G.prog.blocks[f.b];
       if(!blk)throw new ErroScript(0,'Este save não combina com o roteiro atual.');
       if(f.ip>=blk.length){G.st.stack.pop();continue}
-      if(exec(blk[f.ip],f)==='espera'){salvar('auto');marca();return}
+      if(exec(blk[f.ip],f)==='espera'){if(!RPGM)salvar('auto');marca();return}
     }
   }catch(e){erroJogo(e)}
 }
@@ -810,7 +814,9 @@ function exec(nd,f){
     case 'espera':G.modo='espera';clearTimeout(tEspera);tEspera=setTimeout(()=>{if(G.modo!=='espera')return;G.modo=null;topo().ip++;run()},G.skip?60:nd.s*1000);return 'espera';
     case 'code':execCode(nd);f.ip++;atualizaHud();return;
     case 'se':{f.ip++;const k=escolheSe(nd);if(k!=null)st.stack.push({b:k,ip:0});return}
-    case 'jump':if(nd.auto&&st.stack.some(x=>x.call)){const s=st.stack;while(s.length){if(s.pop().call)return}return}
+    case 'mapa':if(RPGM){st.rpgMapa={mapa:nd.mapa,x:nd.x,y:nd.y};st.stack.length=0;return}f.ip++;toast('“mapa '+nd.mapa+'” só vale dentro da aba RPG.');return;
+    case 'jump':if(nd.auto&&RPGM&&!st.stack.some(x=>x.call)){st.stack.length=0;return} // no RPG cada label é uma cena: acabou, volta pro mapa
+      if(nd.auto&&st.stack.some(x=>x.call)){const s=st.stack;while(s.length){if(s.pop().call)return}return}
       st.stack=[{b:G.prog.labels[nd.to],ip:0}];return;
     case 'call':f.ip++;st.stack.push({b:G.prog.labels[nd.to],ip:0,call:true});return;
     case 'fim':{const s=st.stack;while(s.length){if(s.pop().call)return}return}
@@ -836,10 +842,11 @@ function exec(nd,f){
     default:f.ip++;return;
   }
 }
-function fimJogo(){G.st.done=true;G.modo='fim';salvar('auto');marca();if(G.rec)setTimeout(pararGravacao,1500)}
+function fimJogo(){if(RPGM)return rpgFim();G.st.done=true;G.modo='fim';salvar('auto');marca();if(G.rec)setTimeout(pararGravacao,1500)}
 function erroJogo(e){
   if(!(e instanceof ErroScript)){console.error(e);e=new ErroScript(0,e.message)}
   G.ultimoErro=e;G.auto=false;G.skip=false;botoes();
+  if(RPGM){parent.postMessage({rpgNovel:'erro',msg:(e.linha?'Linha '+e.linha+': ':'')+e.message},'*');return}
   $('#erroJogoTxt').textContent=(e.linha?'Linha '+e.linha+': ':'')+e.message;
   $('#erroJogo').style.display='block';
 }
@@ -955,7 +962,7 @@ function pintaMont(m,a,now,atual){
 function fundo(nome,a){
   const mt=montDe(nome);
   if(mt){cx.globalAlpha=a;cx.fillStyle='#11141d';cx.fillRect(0,0,W,H);cx.globalAlpha=1;pintaMont(mt,a,performance.now(),!!G.st&&nome===G.st.bg);return}
-  if(!nome){cx.globalAlpha=a;cx.fillStyle='#11141d';cx.fillRect(0,0,W,H);cx.globalAlpha=1;return}
+  if(!nome){if(RPGM)return;cx.globalAlpha=a;cx.fillStyle='#11141d';cx.fillRect(0,0,W,H);cx.globalAlpha=1;return}
   const liso={preto:'#000',branco:'#fff'}[norm(nome)];
   if(liso&&!achaImg(nome)){cx.globalAlpha=a;cx.fillStyle=liso;cx.fillRect(0,0,W,H);cx.globalAlpha=1;return}
   const img=achaImg('fundo '+nome,nome);
@@ -1037,7 +1044,7 @@ function explorarUI(now){
 }
 function desenha(now){
   const st=G.st;if(!st)return;
-  cx.setTransform(1,0,0,1,0,0);cx.filter='none';cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+  cx.setTransform(1,0,0,1,0,0);cx.filter='none';if(RPGM)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H)}
   cx.save();
   if(V.shake&&now<V.shake.t0+V.shake.dur){const k=(1-(now-V.shake.t0)/V.shake.dur)*V.shake.f;cx.translate((Math.random()*2-1)*k,(Math.random()*2-1)*k)}
   const c=camAgora(now),z=c.z,px=Math.min(Math.max(c.x/100*W,W/(2*z)),W-W/(2*z)),py=Math.min(Math.max(c.y/100*H,H/(2*z)),H-H/(2*z));
@@ -1732,6 +1739,37 @@ const soltaMC=e=>{MC.toques.delete(e.pointerId);if(!MC.toques.size){if(MC.arr)mu
 mcv.addEventListener('pointerup',soltaMC);mcv.addEventListener('pointercancel',soltaMC);
 $('#mMontar').onclick=()=>abreMontar();$('#eMontar').onclick=()=>abreMontar();
 
+/* ---------- modo RPG (novel.html?rpg=1 dentro da aba RPG) ----------
+   A aba RPG manda {rpg:'cena', roteiro, label, vars, itens, formato}; a Novel toca esse label por cima do mapa
+   (fundo transparente se não tiver "cena") e, quando o label acaba ou chega um "mapa nome x y", devolve
+   {rpgNovel:'fim', vars, itens, mapa}. {rpg:'checar', roteiro} só confere o roteiro e devolve os labels. */
+let rpgSrc=null;
+function rpgProg(src){if(src!==rpgSrc||!G.prog){G.prog=parse(src);G.hash=hash(src);NVA.preparar(G.prog);rpgSrc=src}return G.prog}
+function rpgFim(){
+  const st=G.st;G.modo=null;G.fala=null;tocaMusica(null);if(G.voz)try{G.voz.pause()}catch(e){}
+  if(!st)return;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,H);
+  parent.postMessage({rpgNovel:'fim',vars:st.vars,itens:st.itens,mapa:st.rpgMapa||null},'*');G.st=null;tela('');
+}
+function rpgPronta(){
+  document.body.classList.add('rpg');
+  ['bMenu','bSalvar','bGestao','bGravar'].forEach(id=>{const b=$('#'+id);if(b)b.style.display='none'});
+  addEventListener('message',e=>{const d=e.data;if(!d||!d.rpg)return;
+    if(d.rpg==='checar'){try{const P=rpgProg(d.roteiro);parent.postMessage({rpgNovel:'checado',ok:true,labels:P.ordem,itens:P.itens,vars:P.vars},'*')}
+      catch(er){parent.postMessage({rpgNovel:'checado',ok:false,msg:(er.linha?'Linha '+er.linha+': ':'')+er.message},'*')}return}
+    if(d.rpg==='cena'){
+      try{const P=rpgProg(d.roteiro);if(P.labels[d.label]==null)throw new ErroScript(0,'O label "'+d.label+'" não existe no roteiro do RPG.');
+        if(d.formato&&d.formato!==CFG.formato){CFG.formato=d.formato;ajustaCanvas()}
+        G.st=novoEstado(d.label);Object.assign(G.st.vars,d.vars||{});G.st.itens=[...(d.itens||[])];G.auto=false;G.skip=false;
+        iniciaTela();run()}catch(er){erroJogo(er)}}
+    if(d.rpg==='fechar'&&G.st){G.st.stack.length=0;rpgFim()}
+  });
+  // som da Novel para a gravação da aba RPG (só quando ela pede; contexto parado = desliga de novo para não emudecer as falas)
+  window.__rpgAudio=async()=>{audioPronto();if(!actx)return null;try{await actx.resume()}catch(e){}
+    if(actx.state!=='running'){try{actx.close()}catch(e){}actx=null;saida=null;return null}
+    const d=actx.createMediaStreamDestination();saida.connect(d);return d.stream};
+  parent.postMessage({rpgNovel:'pronta'},'*');
+}
+
 /* ---------- senha (opcional) ---------- */
 function montaTrava(){
   const h=LS.get('ne_senha',null),inp=$('#senha');
@@ -1754,6 +1792,7 @@ function montaTrava(){
     ajustaCanvas();
     try{await document.fonts.load('700 30px "Chakra Petch"');await document.fonts.load('400 30px "Atkinson Hyperlegible"')}catch(e){}
     await carregaArtes();
+    if(RPGM)return rpgPronta();
     let ok=!CFG.trava;try{ok=ok||sessionStorage.getItem('ne_ok')==='1'}catch(e){}
     ok?abreMenu():montaTrava();
   }catch(e){fatal('Erro ao iniciar: '+e.message)}
