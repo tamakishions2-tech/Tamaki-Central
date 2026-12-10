@@ -166,3 +166,9 @@ Cada ator da aba Atriz (`palco-animacao.html`) pode ter sentimentos: a personage
 
 ## Textos prontos na Escrita (`projetos/biblioteca-escrita/prontos/`)
 Para mandar um texto para a aba Escrita sem o Tama colar nada: salve o HTML da nota em `prontos/<arquivo>.html` (só `<h2> <p> <b> <i> <ul> <ol> <li>`, nada de tabela; ele escuta as notas com leitura em voz alta) e acrescente `{id, arquivo, titulo, pasta}` em `prontos/indice.json`. Ao abrir, a Central (`textosProntosEscrita()` no index.html, funciona mesmo com a Escrita usando código guardado no aparelho) cria a nota direto no `kurogane:data` na pasta com esse nome (cria a pasta se não existir), uma vez por `id` (localStorage `escrita-prontos`). Para mandar uma versão nova, use um `id` novo.
+
+## 📌 Nortes de escrita (post-it na aba Escrita)
+Pedido do Tama em 2026-12-09: ele escreve a novel do Kaoro como exercício de escrita; antes de cada cena o Claude dá um "norte" (o que precisa acontecer, efeito no leitor, onde focar, desafio de escrita, o que evitar, tamanho) e depois faz crítica completa do texto dele (não reescreve sem ele pedir).
+- Na Central, com a aba Escrita aberta, aparece o botão 📌 (canto de baixo à esquerda) que abre um post-it amarelo com o norte (trocar o norte, A−/A+, arrastar pela barrinha, dois toques volta pro canto). Código no index.html (`postitAba`, `abrirPostit`), chamado no `ir()`.
+- Nortes em `projetos/biblioteca-escrita/nortes/` = HTML (só `<h2> <p> <b> <i> <ul> <ol> <li>`) + `{id, titulo, arquivo}` em `nortes/indice.json` (o mais novo por último: o post-it abre nele quando chega um novo).
+- Cada norte também vai como texto pronto na Escrita, na pasta "Novel do Kaoro · Nortes" (`prontos/`, com `id` novo).

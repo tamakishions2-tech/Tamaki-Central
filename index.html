@@ -99,6 +99,17 @@ dialog textarea{width:100%;min-height:40vh;background:#0d0d0d;color:var(--tx);bo
 .ord li .tgb{width:6px;align-self:stretch;border-radius:3px;background:var(--c,transparent)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:700px){#abas button:not(.on) .t{display:none}#abas button{padding:0 12px}}
+/* 📌 post-it com os nortes de escrita (aba Escrita) */
+#pinBtn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;width:56px;height:56px;border:0;border-radius:50%;background:#f7d64a;color:#151515;font-size:1.5rem;box-shadow:0 6px 18px #000a}
+#postit{position:fixed;z-index:31;left:12px;bottom:84px;width:min(380px,calc(100vw - 24px));max-height:64vh;display:flex;flex-direction:column;background:#fff3a8;color:#2a2410;border-radius:6px 6px 22px 6px;box-shadow:0 14px 34px #000c}
+#postit .pTopo{display:flex;gap:6px;align-items:center;padding:8px 8px 6px 10px;border-bottom:1px dashed #0003;touch-action:none;cursor:grab}
+#postit .pTopo b{flex:none;font-size:1.2rem}
+#postit select{flex:1;min-width:0;min-height:40px;background:#fff8c9;border:1px solid #0003;border-radius:10px;padding:4px 6px;color:#2a2410;font:inherit;font-size:.85rem}
+#postit .pTopo button{flex:none;min-width:40px;height:40px;border:0;border-radius:10px;background:#0000000f;color:#2a2410;font-weight:700}
+#pTxt{overflow:auto;padding:6px 16px 16px;line-height:1.55}
+#pTxt h2{font-size:1.05em;margin:.3em 0 .5em}
+#pTxt p{margin:.45em 0}
+#pTxt ul,#pTxt ol{margin:.3em 0;padding-left:1.25em}
 </style>
 </head>
 <body>
@@ -235,6 +246,8 @@ dialog textarea{width:100%;min-height:40vh;background:#0d0d0d;color:var(--tx);bo
   <div class="row" style="margin-top:8px"><button class="bt" id="prodColar">📋 Colar</button><button class="bt pri" id="prodIr">🎬 Produzir</button><button class="bt" id="prodCopiar">Copiar o registro</button><button class="bt" id="prodFechar">Fechar</button></div>
 </dialog>
 
+<button id="pinBtn" class="hide" title="Norte da escrita" aria-label="Abrir o norte da escrita">📌</button>
+<div id="postit" class="hide" role="dialog" aria-label="Norte da escrita"><div class="pTopo"><b>📌</b><select id="pSel" aria-label="Escolher o norte"></select><button id="pMenos" aria-label="Letra menor">A−</button><button id="pMais" aria-label="Letra maior">A+</button><button id="pFecha" aria-label="Guardar o post-it">▾</button></div><div id="pTxt"></div></div>
 <div id="toast" class="hide" role="status"><span id="toastT"></span><button id="toastB" class="hide">Desfazer</button></div>
 
 <dialog id="dGrav">
@@ -381,7 +394,7 @@ function fecharMenu(){ $("#menu").classList.add("hide"); $("#mais").setAttribute
 async function ir(k){
   if (!ABAS[k] || ABAS[k].arq) k = visiveis()[0] || "reuniao";
   if (k == abaPalco() && !ir.palco) { ir.palco = 1; if (await atualizarPalco(k)) return ir(k); }
-  atual = k;
+  atual = k; postitAba(k);
   document.querySelectorAll("#area>*").forEach(e => e.classList.add("hide"));
   document.querySelectorAll("#abas [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k == k));
   const a = ABAS[k];
@@ -1128,6 +1141,39 @@ textosProntosEscrita();
 atoresOk.then(novo => { if (novo) for (const k of ["palcoanim", "palco"]) if (frames[k]) frames[k].src = frames[k].src; });
 Promise.race([atoresOk, new Promise(ok => setTimeout(() => ok(false), 8000))])
   .then(() => ir(salvo || "universo")).then(roteiroDoLink);
+// 📌 post-it dos nortes de escrita: aparece só na aba Escrita (textos em projetos/biblioteca-escrita/nortes/)
+const PI = {lista: null};
+function postitAba(k){ const on = k == "escrita"; $("#pinBtn").classList.toggle("hide", !on);
+  if (!on) $("#postit").classList.add("hide"); else if (localStorage.getItem("postit-aberto") == "1") abrirPostit(); }
+async function abrirPostit(){ $("#postit").classList.remove("hide"); localStorage.setItem("postit-aberto", "1"); posPostit();
+  if (PI.lista) return; const base = "projetos/biblioteca-escrita/nortes/";
+  try { const r = await fetch(base + "indice.json?v=" + Date.now().toString(36), {cache: "no-store"}); PI.lista = r.ok ? await r.json() : []; } catch (e) { PI.lista = []; }
+  const s = $("#pSel"); s.innerHTML = ""; for (const n of PI.lista) { const o = document.createElement("option"); o.value = n.id; o.textContent = n.titulo; s.appendChild(o); }
+  const ult = localStorage.getItem("postit-norte"), qtd = Number(localStorage.getItem("postit-qtd") || 0), novo = PI.lista.length > qtd;
+  localStorage.setItem("postit-qtd", PI.lista.length);
+  s.value = (!novo && PI.lista.some(n => n.id == ult)) ? ult : ((PI.lista.at(-1) || {}).id || "");
+  mostrarNorte(); }
+async function mostrarNorte(){ const n = (PI.lista || []).find(x => x.id == $("#pSel").value);
+  if (!n) { $("#pTxt").innerHTML = "<p>Nenhum norte ainda. Peça ao Claude o da próxima cena.</p>"; return; }
+  try { const t = await fetch("projetos/biblioteca-escrita/nortes/" + n.arquivo + "?v=" + Date.now().toString(36), {cache: "no-store"}); $("#pTxt").innerHTML = t.ok ? await t.text() : "<p>Não achei esse norte.</p>"; }
+  catch (e) { $("#pTxt").innerHTML = "<p>Sem internet para abrir o norte.</p>"; }
+  $("#pTxt").scrollTop = 0; localStorage.setItem("postit-norte", n.id); }
+function letraPostit(d){ let f = Number(localStorage.getItem("postit-letra") || 15) + d; f = Math.max(12, Math.min(24, f)); localStorage.setItem("postit-letra", f); $("#pTxt").style.fontSize = f + "px"; }
+function posPostit(){ letraPostit(0); let p = null; try { p = JSON.parse(localStorage.getItem("postit-pos")); } catch (e) {}
+  const el = $("#postit"); if (!p) { el.style.left = el.style.top = ""; return; }
+  const w = el.offsetWidth; el.style.right = el.style.bottom = "auto";
+  el.style.left = Math.max(0, Math.min(innerWidth - w, p.x)) + "px"; el.style.top = Math.max(0, Math.min(innerHeight - 60, p.y)) + "px"; }
+$("#pinBtn").onclick = () => $("#postit").classList.contains("hide") ? abrirPostit() : ($("#postit").classList.add("hide"), localStorage.setItem("postit-aberto", "0"));
+$("#pFecha").onclick = () => { $("#postit").classList.add("hide"); localStorage.setItem("postit-aberto", "0"); };
+$("#pMenos").onclick = () => letraPostit(-1); $("#pMais").onclick = () => letraPostit(1);
+$("#pSel").onchange = mostrarNorte;
+// arrastar o post-it pela barrinha de cima (dois toques na barrinha = volta pro canto)
+{ let arr = null; const topo = $("#postit .pTopo"), el = $("#postit");
+  topo.addEventListener("pointerdown", e => { if (e.target.closest("button,select")) return; const r = el.getBoundingClientRect(); arr = {dx: e.clientX - r.left, dy: e.clientY - r.top}; topo.setPointerCapture(e.pointerId); });
+  topo.addEventListener("pointermove", e => { if (!arr) return; el.style.right = el.style.bottom = "auto";
+    el.style.left = Math.max(0, Math.min(innerWidth - el.offsetWidth, e.clientX - arr.dx)) + "px"; el.style.top = Math.max(0, Math.min(innerHeight - 60, e.clientY - arr.dy)) + "px"; });
+  topo.addEventListener("pointerup", () => { if (!arr) return; arr = null; localStorage.setItem("postit-pos", JSON.stringify({x: parseFloat(el.style.left), y: parseFloat(el.style.top)})); });
+  topo.addEventListener("dblclick", e => { if (e.target.closest("button,select")) return; localStorage.removeItem("postit-pos"); el.style.left = el.style.top = el.style.right = el.style.bottom = ""; }); }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
