@@ -86,6 +86,7 @@ dialog h2{font-family:var(--t);margin:.1rem 0 .7rem;font-size:1.15rem}
   <button id="bApagarCena" title="Apagar cena">🗑</button>
   <span class="sep"></span>
   <span class="dur" title="Duração do loop">⏱ <button id="dMenos" aria-label="Menos tempo">−</button><b id="dVal">6 s</b><button id="dMais" aria-label="Mais tempo">＋</button></span>
+  <button id="bBpm" title="Ritmo (batidas por minuto)">🥁 <span id="bpmTxt">BPM</span></button>
   <button id="bFmt" title="Formato">16:9</button>
   <label class="dur" title="Cor do fundo">🎨 <input type="color" id="corFundo" value="#151827" aria-label="Cor do fundo" style="width:42px;height:36px;border:none;background:none;padding:0"></label>
   <span class="sep"></span>
@@ -120,6 +121,19 @@ dialog h2{font-family:var(--t);margin:.1rem 0 .7rem;font-size:1.15rem}
   <p class="dica" id="gTempo"></p>
   <p class="dica">Deixe esta tela aberta enquanto grava. O vídeo vai para a 📚 Biblioteca.</p>
   <div class="fim"><button id="gCancelar">Cancelar</button><button class="pri" id="gIr">⏺ Gravar</button></div></dialog>
+<dialog id="dBpm"><h2>🥁 Ritmo do loop</h2>
+  <p class="dica" style="margin-top:0">Com o BPM ligado, o loop dura um número exato de batidas. Assim ele anda junto com a música, sem sair do compasso.</p>
+  <div class="campo" style="margin:.7rem 0"><span>Seguir BPM</span><button id="bpmLiga">Desligado</button></div>
+  <div id="bpmCorpo">
+    <div class="campo"><span>BPM</span><button id="bpmMenos" aria-label="Menos BPM">−</button><input type="number" id="bpmVal" min="30" max="300" step="1" style="width:5.5em;text-align:center;font-family:var(--t);font-size:1.15rem"><button id="bpmMais" aria-label="Mais BPM">＋</button></div>
+    <div class="chips" style="margin:.5rem 0 .2rem" id="bpmProntos"></div>
+    <button id="bpmTap" style="width:100%;min-height:64px;margin:.6rem 0;font-size:1.1rem">👆 Toque no ritmo da música</button>
+    <p class="dica" id="bpmTapTxt" style="margin:-.2rem 0 .6rem">Toque pelo menos 4 vezes, junto com a batida.</p>
+    <div class="campo"><span>Batidas no loop</span><div class="chips" id="bpmBat"></div></div>
+    <div class="campo" style="margin-top:.5rem"><span>Metrônomo</span><button id="bpmMetro">🔇 Mudo</button></div>
+    <p class="dica" id="bpmInfo"></p>
+  </div>
+  <div class="fim"><button class="pri" id="bpmOk">Pronto</button></div></dialog>
 <div id="toast" role="status"></div>
 <script src="loop-motor.js"></script>
 <script>
@@ -145,7 +159,11 @@ async function abrir(nome){
 function encaixa(){ const b = $("#palcoBox"), bw = b.clientWidth - 16, bh = b.clientHeight - 16; if (bw <= 0 || bh <= 0) return; const k = Math.min(bw / W, bh / H), w = Math.floor(W * k), h = Math.floor(H * k);
   cv.style.width = w + "px"; cv.style.height = h + "px"; cv.style.left = Math.round((b.clientWidth - w) / 2) + "px"; cv.style.top = Math.round((b.clientHeight - h) / 2) + "px"; }
 try { new ResizeObserver(encaixa).observe($("#palcoBox")); } catch (e) { addEventListener("resize", encaixa); }
-function ajustaTela(){ [W, H] = TL.tamanho(cena); cv.width = W; cv.height = H; encaixa(); $("#dVal").textContent = String(cena.dur).replace(".", ",") + " s"; $("#bFmt").textContent = cena.formato; $("#corFundo").value = cena.fundo || "#151827"; }
+const virg = (x, c) => (+x).toFixed(c == null ? 1 : c).replace(/[.,]0+$/, "").replace(".", ",");
+function sincDur(){ if (cena.bpm > 0) cena.dur = TL.durDe(cena); }
+function ajustaTela(){ [W, H] = TL.tamanho(cena); cv.width = W; cv.height = H; encaixa(); sincDur();
+  $("#dVal").textContent = cena.bpm > 0 ? (cena.batidas || 8) + " bat · " + virg(cena.dur) + " s" : virg(cena.dur) + " s";
+  $("#bpmTxt").textContent = cena.bpm > 0 ? cena.bpm + " BPM" : "BPM"; $("#bBpm").classList.toggle("on", cena.bpm > 0); $("#bFmt").textContent = cena.formato; $("#corFundo").value = cena.fundo || "#151827"; }
 $("#sCena").onchange = e => abrir(e.target.value);
 $("#bNova").onclick = async () => { const n = (prompt("Nome da cena nova:", "Cena " + ((await listaCenas()).length + 1)) || "").trim(); if (!n) return;
   if ((await listaCenas()).some(x => TL.norm(x.nome) === TL.norm(n))) return toast("Já existe uma cena com esse nome."); await TL.salvar(novaCena(n)); abrir(n); };
@@ -156,8 +174,9 @@ $("#bApagarCena").onclick = async () => { if (!confirm("Apagar a cena “" + cen
   for (const L of cena.camadas) for (const k of [L.img, ...(L.quadros || [])]) if (k) TL.apagarImg(k).catch(() => {});
   await TL.apagar(cena.nome); abrir(); };
 const DURS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30];
-$("#dMenos").onclick = () => { cena.dur = [...DURS].reverse().find(d => d < cena.dur) || DURS[0]; ajustaTela(); salvar(); };
-$("#dMais").onclick = () => { cena.dur = DURS.find(d => d > cena.dur) || DURS[DURS.length - 1]; ajustaTela(); salvar(); };
+const BATS = [1, 2, 4, 8, 16, 32];
+$("#dMenos").onclick = () => { if (cena.bpm > 0) { cena.batidas = [...BATS].reverse().find(b => b < (cena.batidas || 8)) || 1; ajustaTela(); salvar(); painel(); return; } cena.dur = [...DURS].reverse().find(d => d < cena.dur) || DURS[0]; ajustaTela(); salvar(); };
+$("#dMais").onclick = () => { if (cena.bpm > 0) { cena.batidas = BATS.find(b => b > (cena.batidas || 8)) || 32; ajustaTela(); salvar(); painel(); return; } cena.dur = DURS.find(d => d > cena.dur) || DURS[DURS.length - 1]; ajustaTela(); salvar(); };
 $("#bFmt").onclick = () => { cena.formato = cena.formato === "9:16" ? "16:9" : "9:16"; ajustaTela(); salvar(); toast(cena.formato === "9:16" ? "Em pé (Shorts)" : "Deitado (vídeo e Novel)"); };
 $("#corFundo").oninput = e => { cena.fundo = e.target.value; salvar(); };
 $("#bPlay").onclick = () => { if (tocando) { tPausa = agora(); tocando = false; } else { t0 = performance.now() - tPausa * 1000; tocando = true; } $("#bPlay").textContent = tocando ? "⏸" : "▶"; $("#bPlay").classList.toggle("on", tocando); };
@@ -171,7 +190,7 @@ async function guardaImg(blob){ const k = "img-" + uid(); await TL.salvarImg(k, 
 $("#aImg").onclick = () => $("#arq").click();
 $("#arq").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
   if (fs.length > 1 && confirm("Você escolheu " + fs.length + " imagens. Usar como quadros de UMA animação (ex.: rabo do gato mexendo)?\n\nOK = uma camada animada · Cancelar = uma camada para cada imagem")) {
-    const ks = []; for (const f of fs) ks.push(await guardaImg(f)); nova({tipo: "img", nome: fs[0].name.replace(/\.[^.]+$/, ""), img: ks[0], quadros: ks, trocas: ks.length * cena.dur * 2}); aba = "quadros"; painel(); return; }
+    const ks = []; for (const f of fs) ks.push(await guardaImg(f)); nova({tipo: "img", nome: fs[0].name.replace(/\.[^.]+$/, ""), img: ks[0], quadros: ks, trocas: ks.length * Math.max(1, Math.round(cena.dur * 2))}); aba = "quadros"; painel(); return; }
   for (const f of fs) { const k = await guardaImg(f), primeira = !cena.camadas.length; nova({tipo: "img", nome: f.name.replace(/\.[^.]+$/, ""), img: k, w: primeira ? await cobreW(f) : 30}); } toast("Arraste para o lugar. Dois dedos mudam o tamanho."); };
 function escolha(titulo, itens, fn){ $("#dTit").textContent = titulo; const d = $("#dLista"); d.innerHTML = "";
   if (!itens.length) d.innerHTML = '<p class="dica">Nada aqui ainda.</p>';
@@ -212,6 +231,9 @@ function lista(){
 /* ---------- painel da camada ---------- */
 const faixa = (k, nome, min, max, passo, v, fmt) => `<label class="campo"><span>${nome}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${passo}" value="${v}"><output>${fmt ? fmt(v) : v}</output></label>`;
 const passos = (k, nome, v, min, max) => `<div class="campo"><span>${nome}</span><button data-p="${k}" data-d="-1" aria-label="Menos">−</button><b style="min-width:2.5ch;text-align:center;font-family:var(--t)">${v}</b><button data-p="${k}" data-d="1" aria-label="Mais">＋</button></div>`;
+// com BPM: cada movimento dá uma volta a cada ½, 1, 2, 4… batidas (sempre fechando no loop)
+function ritmo(L){ const B = cena.batidas || 8, ops = [[.5, "½ batida"], [1, "1 batida"], [2, "2 batidas"], [4, "4 batidas"], [8, "8 batidas"], [16, "16"], [32, "32"]].filter(([n]) => n <= B && Number.isInteger(B / n));
+  return `<div class="campo" style="grid-column:1/-1"><span>Uma volta a cada</span><div class="chips">${ops.map(([n, t]) => `<button data-rit="${B / n}" class="${(L.vezes || 1) === B / n ? "on" : ""}">${t}</button>`).join("")}</div></div>`; }
 function painel(){
   const p = $("#painel"), L = camSel();
   if (!L) { p.innerHTML = '<p class="vazio">Toque numa camada (na lista ou na cena) para animar. Tudo que se mexe aqui dá voltas inteiras dentro do tempo do loop ⏱, por isso o fim emenda no começo.</p>'; return; }
@@ -220,9 +242,9 @@ function painel(){
   let h = `<div class="abas">${abas.map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? "on" : ""}">${n}</button>`).join("")}<span style="flex:1"></span><button data-x="dup">⧉ Duplicar</button><button data-x="del">🗑 Apagar</button></div>`;
   if (aba === "mov") {
     h += `<div class="chips" style="margin-bottom:.5rem">${TL.ANIMS.map(([k, n]) => `<button data-anim="${k}" class="${(L.anim || "nada") === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
-    if (L.anim && L.anim !== "nada") h += `<div class="grade">${faixa("forca", "Força", 0, 10, .5, L.forca ?? 3)}${passos("vezes", "Vezes no loop", L.vezes || 1)}${faixa("fase", "Atraso", 0, 1, .05, L.fase || 0, v => Math.round(v * 100) + "%")}
+    if (L.anim && L.anim !== "nada") h += `<div class="grade">${faixa("forca", "Força", 0, 10, .5, L.forca ?? 3)}${cena.bpm > 0 ? ritmo(L) : passos("vezes", "Vezes no loop", L.vezes || 1)}${faixa("fase", "Atraso", 0, 1, .05, L.fase || 0, v => Math.round(v * 100) + "%")}
       ${L.tipo !== "efeito" ? `<div class="campo"><span>Ponto fixo</span><div class="chips">${[["centro", "Centro"], ["base", "Base"], ["topo", "Topo"]].map(([k, n]) => `<button data-pivo="${k}" class="${(L.pivo || (L.tipo === "ator" ? "base" : "centro")) === k ? "on" : ""}">${n}</button>`).join("")}</div></div>` : ""}</div>
-      <p class="dica">“Vezes no loop” = quantas idas e voltas cabem no tempo da cena. Use números diferentes em cada objeto (1, 2, 3) para não ficar tudo no mesmo compasso. Topo = pendurado (lustre, planta); Base = apoiado (personagem, vaso).</p>`;
+      <p class="dica">${cena.bpm > 0 ? "Os movimentos 🥁 batem no começo de cada volta: “1 batida” = uma pancada por batida da música. " : ""}“Vezes no loop” = quantas idas e voltas cabem no tempo da cena. Use números diferentes em cada objeto (1, 2, 3) para não ficar tudo no mesmo compasso. Topo = pendurado (lustre, planta); Base = apoiado (personagem, vaso).</p>`;
     else h += `<p class="dica">${L.tipo === "ator" ? "Mesmo parado, o ator respira e pisca sozinho. Escolha um movimento para somar." : "Escolha como esta camada se mexe."}</p>`;
   } else if (aba === "quadros") {
     const q = L.quadros && L.quadros.length ? L.quadros : [L.img];
@@ -246,7 +268,8 @@ function painel(){
 }
 $("#painel").addEventListener("click", e => { const L = camSel(); if (!L) return; const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.aba) { aba = d.aba; return painel(); }
-  if (d.anim) { L.anim = d.anim; if (d.anim !== "nada" && L.forca == null) L.forca = 3; }
+  if (d.anim) { L.anim = d.anim; if (d.anim !== "nada" && L.forca == null) L.forca = 3; if (cena.bpm > 0 && /^(batida|pulo|acender)$/.test(d.anim)) L.vezes = cena.batidas || 8; }
+  else if (d.rit) L.vezes = +d.rit;
   else if (d.pivo) L.pivo = d.pivo;
   else if (d.ef) { L.efeito = Object.assign({}, L.efeito, {tipo: d.ef, qtd: TL.QTD[d.ef], cor: TL.COR[d.ef]}); L.nome = (TL.EFEITOS.find(x => x[0] === d.ef) || ["", d.ef])[1].replace(/^\S+\s/, ""); }
   else if (d.p) { const k = d.p, dd = +d.d;
@@ -285,6 +308,35 @@ cv.addEventListener("pointermove", e => { if (!pts.has(e.pointerId) || !arr) ret
 const solta = e => { pts.delete(e.pointerId); if (!pts.size && arr) { arr = null; salvar(); if (aba === "lugar") painel(); } else if (pts.size === 1 && arr && arr.pinca) arr = null; };
 cv.addEventListener("pointerup", solta); cv.addEventListener("pointercancel", solta);
 
+/* ---------- ritmo: BPM, toque no ritmo e metrônomo ---------- */
+let metro = false, ac = null, ultimaBatida = -1, taps = [];
+function telaBpm(){ const on = cena.bpm > 0, bpm = cena.bpm || cena.bpmGuardado || 120;
+  $("#bpmLiga").textContent = on ? "Ligado" : "Desligado"; $("#bpmLiga").classList.toggle("on", on); $("#bpmCorpo").style.opacity = on ? 1 : .45; $("#bpmCorpo").style.pointerEvents = on ? "" : "none";
+  $("#bpmVal").value = bpm; $("#bpmProntos").innerHTML = [70, 80, 90, 100, 110, 120, 128, 140].map(n => `<button data-b="${n}" class="${n === bpm ? "on" : ""}">${n}</button>`).join("");
+  $("#bpmBat").innerHTML = BATS.map(n => `<button data-n="${n}" class="${n === (cena.batidas || 8) ? "on" : ""}">${n}</button>`).join("");
+  $("#bpmMetro").textContent = metro ? "🔊 Tocando" : "🔇 Mudo"; $("#bpmMetro").classList.toggle("on", metro);
+  $("#bpmInfo").textContent = on ? "1 batida = " + virg(60 / bpm, 2) + " s · loop = " + (cena.batidas || 8) + " batidas = " + virg(TL.durDe(cena), 2) + " s" + ((cena.batidas || 8) % 4 ? "" : " (" + (cena.batidas || 8) / 4 + " compasso" + ((cena.batidas || 8) > 4 ? "s" : "") + " de 4)") : "Ligue para escolher o BPM."; }
+function mudaBpm(v){ cena.bpm = Math.max(30, Math.min(300, Math.round(+v || 120))); cena.bpmGuardado = cena.bpm; cena.batidas = cena.batidas || 8; ajustaTela(); salvar(); telaBpm(); painel(); }
+$("#bBpm").onclick = () => { telaBpm(); $("#dBpm").showModal(); };
+$("#bpmOk").onclick = () => $("#dBpm").close();
+$("#bpmLiga").onclick = () => { if (cena.bpm > 0) { cena.bpmGuardado = cena.bpm; cena.bpm = 0; ajustaTela(); salvar(); telaBpm(); painel(); } else mudaBpm(cena.bpmGuardado || 120); };
+$("#bpmMenos").onclick = () => mudaBpm((cena.bpm || 120) - 1);
+$("#bpmMais").onclick = () => mudaBpm((cena.bpm || 120) + 1);
+$("#bpmVal").onchange = e => mudaBpm(e.target.value);
+$("#bpmProntos").onclick = e => { const b = e.target.closest("[data-b]"); if (b) mudaBpm(b.dataset.b); };
+$("#bpmBat").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; cena.batidas = +b.dataset.n; ajustaTela(); salvar(); telaBpm(); painel(); };
+$("#bpmMetro").onclick = () => { metro = !metro; somPronto(); telaBpm(); };
+$("#bpmTap").onclick = () => { const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2500) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
+  clique(true);
+  if (taps.length < 4) { $("#bpmTapTxt").textContent = "Mais " + (4 - taps.length) + "…"; return; }
+  const iv = taps.slice(1).map((x, i) => x - taps[i]).sort((a, b) => a - b), med = iv[Math.floor(iv.length / 2)];
+  const bpm = Math.round(60000 / med); $("#bpmTapTxt").textContent = "Achei " + bpm + " BPM. Continue tocando para afinar."; mudaBpm(bpm);
+  t0 = performance.now(); if (!tocando) { tocando = true; $("#bPlay").textContent = "⏸"; $("#bPlay").classList.add("on"); } };
+function somPronto(){ if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (ac && ac.state === "suspended") ac.resume(); return ac; }
+function clique(forte){ const c = somPronto(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = forte ? 1500 : 1000; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(forte ? .5 : .28, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + .06);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + .08); }
+
 /* ---------- desenhar ---------- */
 TL.onPronto = () => { lista(); };
 let ultimoSelo = "";
@@ -295,7 +347,9 @@ function quadro(){
   TL.desenhar(g, cena, t, W, H);
   const L = camSel();
   if (L && !rec) { const c = TL.caixa(L, W, H); g.save(); g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = "#f2c14e"; g.strokeRect(c.x, c.y, c.w, c.h); g.restore(); }
-  const D = cena.dur, s = rec ? "⏺ " + Math.min(rec.tot, t).toFixed(1).replace(".", ",") + " / " + rec.tot.toFixed(0) + " s" : ((t % D + D) % D).toFixed(1).replace(".", ",") + " / " + D + " s";
+  const D = TL.durDe(cena), bt = cena.bpm > 0 ? Math.floor(((t % D + D) % D) * cena.bpm / 60 + 1e-6) : -1;
+  if (bt >= 0 && bt !== ultimaBatida) { ultimaBatida = bt; if (metro && tocando && !rec) clique(bt === 0); }
+  const s = (bt >= 0 ? "♩ " + (bt + 1) + "/" + (cena.batidas || 8) + " · " : "") + (rec ? "⏺ " + Math.min(rec.tot, t).toFixed(1).replace(".", ",") + " / " + rec.tot.toFixed(0) + " s" : ((t % D + D) % D).toFixed(1).replace(".", ",") + " / " + virg(D) + " s");
   if (s !== ultimoSelo) { ultimoSelo = s; $("#selo").textContent = s; $("#selo").classList.toggle("rec", !!rec); }
   if (rec && t >= rec.tot + .05 && rec.r.state === "recording") rec.r.stop();
 }
@@ -304,7 +358,7 @@ requestAnimationFrame(quadro);
 /* ---------- gravar ---------- */
 let voltas = 2;
 function telaGravar(){ $("#gVoltas").innerHTML = [1, 2, 3, 5, 10].map(n => `<button data-v="${n}" class="${n === voltas ? "on" : ""}">${n}</button>`).join("");
-  $("#gTempo").textContent = "Vídeo de " + (cena.dur * voltas) + " s (" + voltas + " × " + cena.dur + " s)."; }
+  $("#gTempo").textContent = "Vídeo de " + virg(TL.durDe(cena) * voltas) + " s (" + voltas + " × " + virg(TL.durDe(cena), 2) + " s)" + (cena.bpm > 0 ? " · " + cena.bpm + " BPM" : "") + "."; }
 $("#gVoltas").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { voltas = +b.dataset.v; telaGravar(); } };
 $("#bGravar").onclick = () => { if (rec) return; if (!window.MediaRecorder || !cv.captureStream) return toast("Este navegador não grava vídeo."); telaGravar(); $("#dGravar").showModal(); };
 $("#gCancelar").onclick = () => $("#dGravar").close();
@@ -317,7 +371,7 @@ $("#gIr").onclick = () => { $("#dGravar").close();
     try { await paraBiblioteca(blob, "Loop · " + cena.nome, tot); toast("Guardado na 📚 Biblioteca (" + (blob.size / 1048576).toFixed(1).replace(".", ",") + " MB).", 3500); }
     catch (e) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = cena.nome + (mime.includes("mp4") ? ".mp4" : ".webm"); a.click(); toast("Não deu para guardar na Biblioteca; baixei o vídeo."); } };
   sel = null; lista(); painel(); $("#bGravar").disabled = true;
-  rec = {r, t0: performance.now(), tot: cena.dur * voltas}; r.start(500); };
+  rec = {r, t0: performance.now(), tot: TL.durDe(cena) * voltas}; r.start(500); };
 function paraBiblioteca(blob, nome, dur){ return new Promise((ok, no) => { const r = indexedDB.open("tamaki-biblioteca", 1);
   r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("itens")) r.result.createObjectStore("itens", {keyPath: "id"}); }; r.onerror = () => no(r.error);
   r.onsuccess = () => { const db = r.result, id = "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t = db.transaction("itens", "readwrite");

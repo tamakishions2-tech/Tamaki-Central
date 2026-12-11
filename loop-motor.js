@@ -51,7 +51,8 @@
   /* ---------- movimento de uma camada ---------- */
   const ANIMS = [
     ["nada", "Parado"], ["respirar", "Respirar"], ["flutuar", "Flutuar"], ["balancar", "Balançar"], ["pulsar", "Pulsar"],
-    ["piscar", "Piscar luz"], ["deslizar", "Deslizar →"], ["deslizarE", "Deslizar ←"], ["girar", "Girar"], ["tremer", "Tremer"]];
+    ["piscar", "Piscar luz"], ["deslizar", "Deslizar →"], ["deslizarE", "Deslizar ←"], ["girar", "Girar"], ["tremer", "Tremer"],
+    ["batida", "🥁 Batida"], ["pulo", "🥁 Pulo"], ["acender", "🥁 Acender"]];
   function mov(L, u, W, H){
     const a = L.anim || "nada", f = (L.forca == null ? 3 : +L.forca), n = inteiro(L.vezes, 1), s = Math.sin(TAU * (n * u + (+L.fase || 0)));
     const m = {dx: 0, dy: 0, dr: 0, sx: 1, sy: 1, op: 1, tile: 0};
@@ -62,6 +63,9 @@
     else if (a === "piscar") m.op = 1 - (f / 10) * (.5 + .5 * s);
     else if (a === "deslizar" || a === "deslizarE") { m.dx = fr(n * u + (+L.fase || 0)) * W * (a === "deslizar" ? 1 : -1); m.tile = 1; }
     else if (a === "girar") m.dr = 360 * fr(n * u + (+L.fase || 0)) * (L.flip ? -1 : 1);
+    else if (a === "batida") { const e = Math.exp(-fr(n * u + (+L.fase || 0)) * 7); m.sx = m.sy = 1 + f * .012 * e; } // pancada no começo de cada batida e volta devagar
+    else if (a === "pulo") m.dy = -Math.sin(Math.PI * fr(n * u + (+L.fase || 0))) * f * H * .006;
+    else if (a === "acender") { const e = Math.exp(-fr(n * u + (+L.fase || 0)) * 5); m.op = 1 - f / 10 + (f / 10) * e; }
     else if (a === "tremer") { const k = Math.floor(u * 24 * n); m.dx = (rnd(k, 3) - .5) * f * W * .0012; m.dy = (rnd(k, 4) - .5) * f * H * .0012; }
     return m;
   }
@@ -127,7 +131,8 @@
   function piscaAtor(u, D){ const nb = Math.max(1, Math.round(D / 3.6));
     for (let j = 0; j < nb; j++) { const tb = (j + .25 + .5 * rnd(j, 9)) / nb; let d = Math.abs(u - tb) * D; d = Math.min(d, D - d); if (d < .07) return true; } return false; }
   function camada(g, L, u, W, H, D){
-    if (L.tipo === "efeito") { const m = mov(L, u, W, H); g.save(); g.translate(m.dx, m.dy); efeito(g, L, u, W, H); g.restore(); return; }
+    if (L.tipo === "efeito") { const m = mov(L, u, W, H), cx = L.x / 100 * W, cy = L.y / 100 * H; g.save(); g.translate(cx + m.dx, cy + m.dy); g.rotate(m.dr * Math.PI / 180); g.scale(m.sx, m.sy); g.translate(-cx, -cy);
+      efeito(g, m.op === 1 ? L : Object.assign({}, L, {op: (L.op == null ? 1 : +L.op) * m.op}), u, W, H); g.restore(); return; }
     let im = imgDe(L, u);
     if (L.tipo === "ator") { const d = ator(L.ator); if (d && d.idleBlink && piscaAtor(u, D)) im = d.idleBlink; }
     if (!ok(im)) return;
@@ -144,11 +149,13 @@
     if (m.tile) { const passo = W * (L.anim === "deslizar" ? 1 : -1); desenha(0); desenha(-passo); } else desenha(0);
   }
   function desenhar(g, cena, t, W, H){
-    const D = Math.max(.5, +cena.dur || 6), u = fr(t / D);
+    const D = durDe(cena), u = fr(t / D);
     g.save(); g.fillStyle = cena.fundo || "#151827"; g.fillRect(0, 0, W, H);
     for (const L of cena.camadas || []) if (L.vis !== 0 && L.vis !== false) { try { camada(g, L, u, W, H, D); } catch (e) {} }
     g.restore();
   }
+  // BPM: a duração é batidas × 60 / bpm (exata), para o loop andar junto com a música
+  const durDe = cena => cena && cena.bpm > 0 ? (cena.batidas || 8) * 60 / cena.bpm : Math.max(.5, +(cena && cena.dur) || 6);
   const tamanho = cena => (cena && cena.formato === "9:16") ? [720, 1280] : [1280, 720];
 
   /* ---------- para a Novel e outras abas: um quadro pronto da cena pelo nome ---------- */
@@ -160,7 +167,7 @@
     desenhar(cv.getContext("2d"), c, t, W, H); return cv; }
   try { const bc = new BroadcastChannel("tamaki-loop"); bc.onmessage = e => { const k = e.data && e.data.loop; if (k != null) { delete CENA[k]; api.onPronto && api.onPronto(); } }; } catch (e) {}
 
-  const api = {norm, ANIMS, EFEITOS, COR, QTD, abrir, desenhar, caixa, tamanho, imgDe, img, ator, atores, quadro, pegar, avisar, onPronto: null,
+  const api = {norm, durDe, ANIMS, EFEITOS, COR, QTD, abrir, desenhar, caixa, tamanho, imgDe, img, ator, atores, quadro, pegar, avisar, onPronto: null,
     listar: () => op("cenas", "readonly", s => s.getAll()),
     ler: n => op("cenas", "readonly", s => s.get(norm(n))),
     salvar: async c => { await op("cenas", "readwrite", s => s.put(c, norm(c.nome))); avisar(c.nome); },
