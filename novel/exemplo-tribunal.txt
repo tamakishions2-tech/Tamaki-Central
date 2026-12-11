@@ -1,0 +1,92 @@
+### PARTE: Definições
+# ============================================================
+# EXEMPLO · MODO TRIBUNAL (investigar e contradizer)
+# Um caso de brincadeira para testar: quem comeu a torta da Taverna?
+# Artes opcionais (sem arte aparece um molde): taverna, galinheiro,
+#   item pena, item farelo, item bilhete. Um áudio "objecao" troca o som.
+# Dica: troque "cena taverna" por "cena loop Nome" para usar uma cena
+#   da aba 🌙 Cenas em loop.
+# ============================================================
+
+titulo "O Caso da Torta Sumida"
+estilo tribunal
+vidas 3
+
+personagem kaoro "Kaoro" #6b7bd6
+personagem yuzu "Yuzu" #e0a36a ator Yuzu
+personagem kenichi "Kenichi" #d9645a ator Kenichi
+
+item pena "Pena vermelha" "Achada no parapeito da janela, do lado da torta."
+item farelo "Farelo de torta" "Um rastro de farelo que vai da janela até o galinheiro."
+item bilhete "Bilhete da Yuzu" "“Torta esfriando. Ninguém mexe!” — preso na porta da cozinha."
+
+### PARTE: Investigação
+label inicio:
+    cena taverna com fade
+    mostra yuzu centro
+    yuzu "Kaoro! A minha torta de abóbora sumiu da janela!"
+    yuzu "Deixei esfriando faz dez minutos. Me ajuda a achar o culpado?"
+    esconde yuzu
+    "Dá uma olhada na cozinha. Toque nas coisas para investigar."
+    explorar:
+        "Janela" 58 22 24 30:
+            se not tem pena:
+                pega pena
+                "Uma pena vermelha presa no parapeito."
+            senao:
+                "Só a marca redonda onde a torta estava."
+        "Chão" 30 78 40 18:
+            se not tem farelo:
+                pega farelo
+                "Farelo de torta… fazendo uma trilha lá pra fora."
+            senao:
+                "A trilha de farelo vai na direção do galinheiro."
+        "Porta" 8 20 16 55:
+            se not tem bilhete:
+                pega bilhete
+                "Um bilhete da Yuzu: “Torta esfriando. Ninguém mexe!”"
+            senao:
+                "A porta dos fundos dá para o quintal."
+        "Ir ao galinheiro" 82 70 16 26 se tem pena and tem farelo:
+            sai
+    jump galinheiro
+
+### PARTE: Depoimento
+label galinheiro:
+    cena galinheiro com fade
+    mostra kenichi centro
+    kenichi "Torta? Que torta? Eu passei a tarde TODA aqui dentro."
+    depoimento "O álibi do Kenichi" kenichi:
+        "Eu não saí do galinheiro a tarde inteira.":
+            kaoro "Nem um pulinho?"
+            kenichi "Nem meio pulinho. Palavra de galo."
+        "Eu nem sabia que tinha torta na janela.":
+            kaoro "Todo mundo na vila sentiu o cheiro…"
+            kenichi "Eu tava resfriado. Sem olfato."
+        "E eu nunca chego perto da Taverna." contradiz pena:
+            kaoro "Nunca mesmo?"
+            kenichi "Nunca! Lá tem cozinheira brava."
+        errou:
+            kenichi "Hã? O que isso tem a ver comigo?"
+    kaoro "Então me explica esta pena vermelha no parapeito da Taverna!"
+    kenichi [surpreso] "Qualquer galo tem pena vermelha!"
+
+    apresentar "Que prova liga o Kenichi à torta?":
+        farelo:
+            kaoro "E esse farelo faz uma trilha da janela… até a SUA porta."
+        errou:
+            kenichi "Rá! Isso não prova nada."
+
+    objecao kaoro "Peguei você!"
+    treme forte
+    kenichi [triste] "Tá bom, tá bom… Tava cheirosa demais."
+    mostra yuzu esquerda
+    yuzu "Kenichi! Vai me ajudar a fazer outra. Agora."
+    "Caso encerrado."
+    fim
+
+label perdeu:
+    cena preto com fade
+    "Você ficou sem vidas… A torta continua um mistério."
+    "Tente de novo e escolha melhor as provas!"
+    fim

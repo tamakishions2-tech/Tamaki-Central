@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cenas em loop · Tamaki Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--f:#151827;--f2:#1f2438;--f3:#2b3250;--l:#46507a;--giz:#eeece4;--giz2:#a9adc2;--ouro:#f2c14e;--lua:#8e7cf0;--erro:#e0625a;
+  --t:"Chakra Petch",system-ui,sans-serif;--b:"Atkinson Hyperlegible",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--f);color:var(--giz);font-family:var(--b);font-size:16px;overflow:hidden;-webkit-tap-highlight-color:transparent;
+  display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--f2);border:1px solid var(--l);border-radius:9px;padding:.45em .8em;min-height:40px;cursor:pointer;white-space:nowrap}
+button:active{transform:translateY(1px)}
+button.pri{background:var(--ouro);color:#1d1708;border-color:var(--ouro);font-weight:700}
+button.on{background:var(--lua);border-color:var(--lua);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+select,input[type=text],input[type=number]{background:var(--f2);border:1px solid var(--l);border-radius:9px;padding:.45em .6em;min-height:40px}
+/* barra de cima */
+#topo{display:flex;gap:.4rem;align-items:center;padding:.45rem .6rem;background:var(--f2);border-bottom:1px solid var(--l);overflow-x:auto;scrollbar-width:none}
+#topo h1{font-family:var(--t);font-size:1.05rem;margin:0 .3rem 0 0;white-space:nowrap;color:var(--ouro)}
+#topo select{max-width:12rem}
+.sep{width:1px;align-self:stretch;background:var(--l);margin:0 .15rem;flex:none}
+.dur{display:flex;align-items:center;gap:.2rem;white-space:nowrap}
+.dur b{min-width:3.2ch;text-align:center;font-family:var(--t)}
+/* meio */
+#meio{display:grid;grid-template-columns:270px 1fr;min-height:0;min-width:0}
+#lado{border-right:1px solid var(--l);display:flex;flex-direction:column;min-height:0;background:#181c2d}
+#addBar{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;padding:.5rem}
+#addBar button{font-size:.92rem;padding:.4em .4em}
+#lista{flex:1;overflow:auto;padding:0 .5rem .5rem;display:flex;flex-direction:column;gap:.3rem}
+.cam{display:flex;align-items:center;gap:.4rem;padding:.3rem;border:1px solid transparent;border-radius:9px;background:var(--f2);cursor:pointer}
+.cam.sel{border-color:var(--ouro);background:var(--f3)}
+.cam .mini{width:38px;height:38px;border-radius:6px;background:#0e1020 center/contain no-repeat;flex:none;display:grid;place-items:center;font-size:1.2rem}
+.cam .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+.cam .nm small{display:block;color:var(--giz2);font-size:.78rem}
+.cam button{min-height:34px;min-width:30px;padding:0 .15em;background:transparent;border-color:transparent}
+.cam.oculta .mini,.cam.oculta .nm{opacity:.4}
+#palcoBox{position:relative;overflow:hidden;min-height:0;min-width:0;
+  background:repeating-conic-gradient(#1a1e30 0 25%,#151827 0 50%) 0 0/22px 22px}
+#cv{position:absolute;border-radius:6px;box-shadow:0 6px 30px #0008;touch-action:none;background:#000}
+#selo{position:absolute;left:.8rem;top:.8rem;background:#000b;border-radius:20px;padding:.2em .7em;font-size:.85rem;font-family:var(--t);pointer-events:none}
+#selo.rec{background:var(--erro)}
+/* painel de baixo */
+#painel{border-top:1px solid var(--l);background:var(--f2);padding:.5rem .6rem;max-height:42dvh;overflow:auto}
+#painel .vazio{color:var(--giz2);margin:.2rem 0}
+.abas{display:flex;gap:.35rem;margin-bottom:.5rem;flex-wrap:wrap}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.45rem .9rem;align-items:center}
+.campo{display:flex;align-items:center;gap:.5rem}
+.campo>span{flex:none;width:7.2em;color:var(--giz2);font-size:.92rem;line-height:1.15}
+.campo input[type=range]{flex:1;accent-color:var(--ouro);min-height:36px}
+.campo output{flex:none;min-width:4.5ch;text-align:right;font-family:var(--t);font-size:.9rem}
+.chips{display:flex;gap:.35rem;flex-wrap:wrap}
+.chips button{min-height:36px;padding:.3em .7em;font-size:.92rem}
+.quadros{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center}
+.quadros .q{width:54px;height:54px;border-radius:7px;background:#0e1020 center/contain no-repeat;border:1px solid var(--l);position:relative}
+.quadros .q button{position:absolute;right:-6px;top:-6px;min-height:22px;min-width:22px;padding:0;border-radius:50%;font-size:.7rem;background:var(--erro);border:none}
+.dica{color:var(--giz2);font-size:.88rem;margin:.35rem 0 0}
+dialog{background:var(--f2);color:var(--giz);border:1px solid var(--l);border-radius:14px;padding:1rem;max-width:min(92vw,560px);width:100%}
+dialog::backdrop{background:#0009}
+dialog h2{font-family:var(--t);margin:.1rem 0 .7rem;font-size:1.15rem}
+.lst{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.5rem;max-height:55dvh;overflow:auto}
+.lst button{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.5rem;white-space:normal;min-height:90px}
+.lst img{width:72px;height:72px;object-fit:contain;background:#0e1020;border-radius:6px}
+.fim{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);background:#000d;padding:.6em 1.1em;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center;z-index:9}
+#toast.on{opacity:1}
+@media (max-width:700px),(orientation:portrait){
+  #meio{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  #lado{border-right:none;border-top:1px solid var(--l);max-height:30dvh;order:2}
+  #addBar{grid-template-columns:repeat(4,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="topo">
+  <h1>🌙 Cenas em loop</h1>
+  <select id="sCena" aria-label="Cena aberta"></select>
+  <button id="bNova" title="Nova cena">＋ Nova</button>
+  <button id="bRenomear" title="Renomear">✎</button>
+  <button id="bApagarCena" title="Apagar cena">🗑</button>
+  <span class="sep"></span>
+  <span class="dur" title="Duração do loop">⏱ <button id="dMenos" aria-label="Menos tempo">−</button><b id="dVal">6 s</b><button id="dMais" aria-label="Mais tempo">＋</button></span>
+  <button id="bFmt" title="Formato">16:9</button>
+  <label class="dur" title="Cor do fundo">🎨 <input type="color" id="corFundo" value="#151827" aria-label="Cor do fundo" style="width:42px;height:36px;border:none;background:none;padding:0"></label>
+  <span class="sep"></span>
+  <button id="bPlay" class="on" title="Tocar ou pausar">⏸</button>
+  <button id="bGravar" class="pri" title="Gravar o loop em vídeo">⏺ Gravar</button>
+  <span class="sep"></span>
+  <button id="bPalco" title="Trazer o cenário e os atores do Palco">📥 Do Palco</button>
+  <button id="bNovel" title="Usar como fundo na Novel">📖 Na Novel</button>
+</header>
+<main id="meio">
+  <aside id="lado">
+    <div id="addBar">
+      <button id="aImg">🖼 Imagem</button>
+      <button id="aBib">📚 Biblioteca</button>
+      <button id="aAtor">🎭 Ator</button>
+      <button id="aEfeito">✨ Efeito</button>
+    </div>
+    <div id="lista" aria-label="Camadas (a de cima fica na frente)"></div>
+  </aside>
+  <section id="palcoBox">
+    <canvas id="cv" width="1280" height="720" aria-label="Prévia da cena em loop"></canvas>
+    <span id="selo">0,0 s</span>
+  </section>
+</main>
+<section id="painel" aria-label="Ajustes da camada"></section>
+<input type="file" id="arq" accept="image/*" multiple hidden>
+<input type="file" id="arqQ" accept="image/*" multiple hidden>
+<dialog id="dEscolha"><h2 id="dTit"></h2><div class="lst" id="dLista"></div><div class="fim"><button id="dFechar">Fechar</button></div></dialog>
+<dialog id="dGravar"><h2>⏺ Gravar o loop</h2>
+  <p class="dica" style="margin-top:0">O vídeo começa e termina no mesmo quadro: dá para repetir sem emenda no Editor ou no OBS.</p>
+  <div class="campo" style="margin:.8rem 0"><span>Voltas</span><div class="chips" id="gVoltas"></div></div>
+  <p class="dica" id="gTempo"></p>
+  <p class="dica">Deixe esta tela aberta enquanto grava. O vídeo vai para a 📚 Biblioteca.</p>
+  <div class="fim"><button id="gCancelar">Cancelar</button><button class="pri" id="gIr">⏺ Gravar</button></div></dialog>
+<div id="toast" role="status"></div>
+<script src="loop-motor.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s), TL = window.TamakiLoop;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let tT; function toast(m, ms){ const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => t.classList.remove("on"), ms || 2400); }
+const uid = () => Math.random().toString(36).slice(2, 9);
+const cv = $("#cv"), g = cv.getContext("2d");
+let cena = null, sel = null, aba = "mov", tocando = true, t0 = performance.now(), tPausa = 0, rec = null;
+let W = 1280, H = 720;
+
+/* ---------- cena ---------- */
+const novaCena = nome => ({nome, dur: 6, formato: "16:9", fundo: "#151827", camadas: []});
+let tSalvar; function salvar(){ clearTimeout(tSalvar); tSalvar = setTimeout(() => TL.salvar(cena).catch(e => toast("Não consegui guardar: " + e.message)), 350); try { localStorage.setItem("loop-aberta", cena.nome); } catch (e) {} }
+async function listaCenas(){ const l = (await TL.listar()) || []; l.sort((a, b) => a.nome.localeCompare(b.nome)); return l; }
+async function abrir(nome){
+  const l = await listaCenas(); let c = nome ? l.find(x => TL.norm(x.nome) === TL.norm(nome)) : null;
+  if (!c) c = l[0]; if (!c) { c = novaCena("Quarto da Tamaki"); await TL.salvar(c); l.push(c); }
+  cena = c; sel = null; $("#sCena").innerHTML = l.map(x => `<option${x.nome === c.nome ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
+  ajustaTela(); lista(); painel(); try { localStorage.setItem("loop-aberta", cena.nome); } catch (e) {}
+}
+function encaixa(){ const b = $("#palcoBox"), bw = b.clientWidth - 16, bh = b.clientHeight - 16; if (bw <= 0 || bh <= 0) return; const k = Math.min(bw / W, bh / H), w = Math.floor(W * k), h = Math.floor(H * k);
+  cv.style.width = w + "px"; cv.style.height = h + "px"; cv.style.left = Math.round((b.clientWidth - w) / 2) + "px"; cv.style.top = Math.round((b.clientHeight - h) / 2) + "px"; }
+try { new ResizeObserver(encaixa).observe($("#palcoBox")); } catch (e) { addEventListener("resize", encaixa); }
+function ajustaTela(){ [W, H] = TL.tamanho(cena); cv.width = W; cv.height = H; encaixa(); $("#dVal").textContent = String(cena.dur).replace(".", ",") + " s"; $("#bFmt").textContent = cena.formato; $("#corFundo").value = cena.fundo || "#151827"; }
+$("#sCena").onchange = e => abrir(e.target.value);
+$("#bNova").onclick = async () => { const n = (prompt("Nome da cena nova:", "Cena " + ((await listaCenas()).length + 1)) || "").trim(); if (!n) return;
+  if ((await listaCenas()).some(x => TL.norm(x.nome) === TL.norm(n))) return toast("Já existe uma cena com esse nome."); await TL.salvar(novaCena(n)); abrir(n); };
+$("#bRenomear").onclick = async () => { const n = (prompt("Novo nome:", cena.nome) || "").trim(); if (!n || n === cena.nome) return;
+  if ((await listaCenas()).some(x => TL.norm(x.nome) === TL.norm(n))) return toast("Já existe uma cena com esse nome.");
+  const velho = cena.nome; cena.nome = n; await TL.salvar(cena); await TL.apagar(velho); abrir(n); toast("Na Novel, use: cena loop " + n); };
+$("#bApagarCena").onclick = async () => { if (!confirm("Apagar a cena “" + cena.nome + "”? As imagens dela saem deste aparelho.")) return;
+  for (const L of cena.camadas) for (const k of [L.img, ...(L.quadros || [])]) if (k) TL.apagarImg(k).catch(() => {});
+  await TL.apagar(cena.nome); abrir(); };
+const DURS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30];
+$("#dMenos").onclick = () => { cena.dur = [...DURS].reverse().find(d => d < cena.dur) || DURS[0]; ajustaTela(); salvar(); };
+$("#dMais").onclick = () => { cena.dur = DURS.find(d => d > cena.dur) || DURS[DURS.length - 1]; ajustaTela(); salvar(); };
+$("#bFmt").onclick = () => { cena.formato = cena.formato === "9:16" ? "16:9" : "9:16"; ajustaTela(); salvar(); toast(cena.formato === "9:16" ? "Em pé (Shorts)" : "Deitado (vídeo e Novel)"); };
+$("#corFundo").oninput = e => { cena.fundo = e.target.value; salvar(); };
+$("#bPlay").onclick = () => { if (tocando) { tPausa = agora(); tocando = false; } else { t0 = performance.now() - tPausa * 1000; tocando = true; } $("#bPlay").textContent = tocando ? "⏸" : "▶"; $("#bPlay").classList.toggle("on", tocando); };
+const agora = () => tocando ? (performance.now() - t0) / 1000 : tPausa;
+
+/* ---------- camadas ---------- */
+const camSel = () => cena && cena.camadas.find(L => L.id === sel);
+function nova(L){ cena.camadas.push(Object.assign({id: uid(), vis: 1, x: 50, y: 50, w: 30, r: 0, op: 1, flip: 0, anim: "nada", forca: 3, vezes: 1, fase: 0}, L)); sel = cena.camadas[cena.camadas.length - 1].id; aba = "mov"; salvar(); lista(); painel(); }
+async function cobreW(blob){ try { const b = await createImageBitmap(blob), w = Math.max(100, 100 * (H / W) * b.width / b.height); b.close && b.close(); return w; } catch (e) { return 100; } }
+async function guardaImg(blob){ const k = "img-" + uid(); await TL.salvarImg(k, blob); return k; }
+$("#aImg").onclick = () => $("#arq").click();
+$("#arq").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+  if (fs.length > 1 && confirm("Você escolheu " + fs.length + " imagens. Usar como quadros de UMA animação (ex.: rabo do gato mexendo)?\n\nOK = uma camada animada · Cancelar = uma camada para cada imagem")) {
+    const ks = []; for (const f of fs) ks.push(await guardaImg(f)); nova({tipo: "img", nome: fs[0].name.replace(/\.[^.]+$/, ""), img: ks[0], quadros: ks, trocas: ks.length * cena.dur * 2}); aba = "quadros"; painel(); return; }
+  for (const f of fs) { const k = await guardaImg(f), primeira = !cena.camadas.length; nova({tipo: "img", nome: f.name.replace(/\.[^.]+$/, ""), img: k, w: primeira ? await cobreW(f) : 30}); } toast("Arraste para o lugar. Dois dedos mudam o tamanho."); };
+function escolha(titulo, itens, fn){ $("#dTit").textContent = titulo; const d = $("#dLista"); d.innerHTML = "";
+  if (!itens.length) d.innerHTML = '<p class="dica">Nada aqui ainda.</p>';
+  for (const it of itens) { const b = document.createElement("button"); b.innerHTML = (it.src ? `<img src="${it.src}" alt="">` : `<span style="font-size:2rem">${it.ic || "•"}</span>`) + `<span>${esc(it.nome)}</span>`;
+    b.onclick = () => { $("#dEscolha").close(); fn(it); }; d.appendChild(b); }
+  $("#dEscolha").showModal(); }
+$("#dFechar").onclick = () => $("#dEscolha").close();
+$("#aBib").onclick = async () => { let itens = [];
+  try { itens = await new Promise((ok, no) => { const r = indexedDB.open("tamaki-biblioteca", 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("itens")) r.result.createObjectStore("itens", {keyPath: "id"}); };
+    r.onsuccess = () => { const q = r.result.transaction("itens").objectStore("itens").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result || []); }; q.onerror = () => ok([]); }; r.onerror = () => no(r.error); }); } catch (e) {}
+  itens = itens.filter(i => i.tipo === "imagem" && i.blob).sort((a, b) => b.criado - a.criado).slice(0, 80);
+  escolha("📚 Imagens da Biblioteca", itens.map(i => ({nome: i.nome, src: URL.createObjectURL(i.blob), i})), async it => { const k = await guardaImg(it.i.blob); nova({tipo: "img", nome: it.i.nome, img: k, w: cena.camadas.length ? 30 : await cobreW(it.i.blob)}); }); };
+$("#aAtor").onclick = () => escolha("🎭 Ator da aba Atriz", TL.atores().map(a => ({nome: a.nome || a.id, ic: "🎭", a})), it => {
+  nova({tipo: "ator", nome: it.a.nome || it.a.id, ator: it.a.id, x: 50, y: 98, w: 32, anim: "nada", pivo: "base"}); toast("O ator pisca e respira sozinho, sempre emendando no loop."); });
+$("#aEfeito").onclick = () => escolha("✨ Efeito", TL.EFEITOS.map(([id, n]) => ({nome: n.slice(n.indexOf(" ") + 1), ic: n.split(" ")[0], id})), it => {
+  const caixa = {vapor: {x: 50, y: 45, w: 12, h: 30}, fumaca: {x: 50, y: 40, w: 20, h: 45}, coracoes: {x: 50, y: 45, w: 20, h: 40}, raios: {x: 40, y: 45, w: 60, h: 90}}[it.id] || {x: 50, y: 50, w: 100, h: 100};
+  nova(Object.assign({tipo: "efeito", nome: it.nome, efeito: {tipo: it.id, qtd: TL.QTD[it.id], tam: 1, vel: 1, cor: TL.COR[it.id]}}, caixa)); aba = "efeito"; painel(); });
+
+function lista(){
+  const l = $("#lista"); l.innerHTML = "";
+  if (!cena.camadas.length) { l.innerHTML = '<p class="dica">Comece com 🖼 Imagem (o cenário) ou 📥 Do Palco. Depois ponha a personagem, objetos e efeitos.</p>'; return; }
+  [...cena.camadas].reverse().forEach(L => {
+    const d = document.createElement("div"); d.className = "cam" + (L.id === sel ? " sel" : "") + (L.vis ? "" : " oculta");
+    const im = L.tipo === "img" ? TL.img(L.img || (L.quadros || [])[0]) : L.tipo === "ator" ? TL.imgDe(L, 0) : null;
+    const ic = L.tipo === "ator" ? "🎭" : L.tipo === "efeito" ? ((TL.EFEITOS.find(e => e[0] === (L.efeito || {}).tipo) || ["", "✨"])[1].split(" ")[0]) : "🖼";
+    const an = (TL.ANIMS.find(a => a[0] === L.anim) || ["", ""])[1];
+    d.innerHTML = `<span class="mini" style="${im && im.src ? `background-image:url(${im.src})` : ""}">${im && im.src ? "" : ic}</span>
+      <span class="nm">${esc(L.nome || "Camada")}<small>${L.tipo === "efeito" ? "efeito" : (L.quadros && L.quadros.length > 1 ? L.quadros.length + " quadros · " : "") + (an && L.anim !== "nada" ? an : "parado")}</small></span>
+      <button data-a="vis" aria-label="Mostrar ou esconder">${L.vis ? "👁" : "🚫"}</button><button data-a="sobe" aria-label="Para frente">▲</button><button data-a="desce" aria-label="Para trás">▼</button>`;
+    d.onclick = e => { const a = e.target.closest("[data-a]")?.dataset.a, i = cena.camadas.indexOf(L);
+      if (a === "vis") { L.vis = L.vis ? 0 : 1; salvar(); }
+      else if (a === "sobe" && i < cena.camadas.length - 1) { cena.camadas.splice(i, 1); cena.camadas.splice(i + 1, 0, L); salvar(); }
+      else if (a === "desce" && i > 0) { cena.camadas.splice(i, 1); cena.camadas.splice(i - 1, 0, L); salvar(); }
+      else { sel = L.id; } lista(); painel(); };
+    l.appendChild(d); });
+}
+
+/* ---------- painel da camada ---------- */
+const faixa = (k, nome, min, max, passo, v, fmt) => `<label class="campo"><span>${nome}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${passo}" value="${v}"><output>${fmt ? fmt(v) : v}</output></label>`;
+const passos = (k, nome, v, min, max) => `<div class="campo"><span>${nome}</span><button data-p="${k}" data-d="-1" aria-label="Menos">−</button><b style="min-width:2.5ch;text-align:center;font-family:var(--t)">${v}</b><button data-p="${k}" data-d="1" aria-label="Mais">＋</button></div>`;
+function painel(){
+  const p = $("#painel"), L = camSel();
+  if (!L) { p.innerHTML = '<p class="vazio">Toque numa camada (na lista ou na cena) para animar. Tudo que se mexe aqui dá voltas inteiras dentro do tempo do loop ⏱, por isso o fim emenda no começo.</p>'; return; }
+  const abas = [["mov", "🔁 Movimento"], ...(L.tipo === "img" ? [["quadros", "🎞 Quadros"]] : []), ...(L.tipo === "efeito" ? [["efeito", "✨ Efeito"]] : []), ["lugar", "📐 Lugar"]];
+  if (!abas.some(a => a[0] === aba)) aba = abas[0][0];
+  let h = `<div class="abas">${abas.map(([k, n]) => `<button data-aba="${k}" class="${aba === k ? "on" : ""}">${n}</button>`).join("")}<span style="flex:1"></span><button data-x="dup">⧉ Duplicar</button><button data-x="del">🗑 Apagar</button></div>`;
+  if (aba === "mov") {
+    h += `<div class="chips" style="margin-bottom:.5rem">${TL.ANIMS.map(([k, n]) => `<button data-anim="${k}" class="${(L.anim || "nada") === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+    if (L.anim && L.anim !== "nada") h += `<div class="grade">${faixa("forca", "Força", 0, 10, .5, L.forca ?? 3)}${passos("vezes", "Vezes no loop", L.vezes || 1)}${faixa("fase", "Atraso", 0, 1, .05, L.fase || 0, v => Math.round(v * 100) + "%")}
+      ${L.tipo !== "efeito" ? `<div class="campo"><span>Ponto fixo</span><div class="chips">${[["centro", "Centro"], ["base", "Base"], ["topo", "Topo"]].map(([k, n]) => `<button data-pivo="${k}" class="${(L.pivo || (L.tipo === "ator" ? "base" : "centro")) === k ? "on" : ""}">${n}</button>`).join("")}</div></div>` : ""}</div>
+      <p class="dica">“Vezes no loop” = quantas idas e voltas cabem no tempo da cena. Use números diferentes em cada objeto (1, 2, 3) para não ficar tudo no mesmo compasso. Topo = pendurado (lustre, planta); Base = apoiado (personagem, vaso).</p>`;
+    else h += `<p class="dica">${L.tipo === "ator" ? "Mesmo parado, o ator respira e pisca sozinho. Escolha um movimento para somar." : "Escolha como esta camada se mexe."}</p>`;
+  } else if (aba === "quadros") {
+    const q = L.quadros && L.quadros.length ? L.quadros : [L.img];
+    h += `<div class="quadros">${q.map((k, i) => { const im = TL.img(k); return `<div class="q" style="${im ? `background-image:url(${im.src})` : ""}" title="Quadro ${i + 1}">${q.length > 1 ? `<button data-qdel="${i}" aria-label="Tirar quadro">✕</button>` : ""}</div>`; }).join("")}<button data-x="addq">＋ Quadro</button></div>`;
+    if (q.length > 1) h += `<div class="grade" style="margin-top:.5rem">${passos("trocas", "Trocas no loop", L.trocas || q.length * 4)}<span class="dica" style="margin:0">≈ ${((L.trocas || q.length * 4) / cena.dur).toFixed(1).replace(".", ",")} trocas por segundo</span></div>`;
+    h += `<p class="dica">Desenhe a mesma coisa em poses diferentes (ex.: rabo do gato em 3 posições) e ponha como quadros. O número de trocas é sempre múltiplo da quantidade de quadros, para o loop fechar certinho.</p>`;
+  } else if (aba === "efeito") {
+    const e = L.efeito || {};
+    h += `<div class="chips" style="margin-bottom:.5rem">${TL.EFEITOS.map(([k, n]) => `<button data-ef="${k}" class="${e.tipo === k ? "on" : ""}">${n}</button>`).join("")}</div>
+      <div class="grade">${faixa("e.qtd", "Quantidade", 1, 200, 1, e.qtd ?? TL.QTD[e.tipo])}${faixa("e.tam", "Tamanho", .3, 3, .1, e.tam || 1)}${passos("e.vel", "Velocidade", e.vel || 1)}
+      <label class="campo"><span>Cor</span><input type="color" data-k="e.cor" value="${e.cor || TL.COR[e.tipo] || "#ffffff"}" style="width:52px;height:36px;border:none;background:none"></label></div>
+      <p class="dica">O efeito ocupa o retângulo da camada: arraste para mudar o lugar e use 📐 Lugar para a largura e a altura (ex.: vapor só em cima da caneca).</p>`;
+  } else {
+    h += `<div class="grade"><label class="campo"><span>Nome</span><input type="text" data-k="nome" value="${esc(L.nome || "")}" style="flex:1;min-width:0"></label>
+      ${faixa("w", "Largura", 2, 200, .5, L.w ?? 30)}${L.tipo === "efeito" ? faixa("h", "Altura", 2, 200, .5, L.h ?? 100) : faixa("r", "Girar", -180, 180, 1, L.r || 0, v => v + "°")}
+      ${faixa("op", "Opacidade", 0, 1, .05, L.op ?? 1, v => Math.round(v * 100) + "%")}${faixa("x", "Posição x", -20, 120, .5, L.x)}${faixa("y", "Posição y", -20, 120, .5, L.y)}
+      ${L.tipo !== "efeito" ? `<div class="campo"><span>Espelhar</span><button data-x="flip" class="${L.flip ? "on" : ""}">↔ ${L.flip ? "Espelhado" : "Normal"}</button></div>` : ""}
+      ${L.tipo === "img" ? `<div class="campo"><span>Encher</span><button data-x="cobrir">⛶ Cobrir a tela</button></div>` : ""}</div>`;
+  }
+  p.innerHTML = h;
+}
+$("#painel").addEventListener("click", e => { const L = camSel(); if (!L) return; const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.aba) { aba = d.aba; return painel(); }
+  if (d.anim) { L.anim = d.anim; if (d.anim !== "nada" && L.forca == null) L.forca = 3; }
+  else if (d.pivo) L.pivo = d.pivo;
+  else if (d.ef) { L.efeito = Object.assign({}, L.efeito, {tipo: d.ef, qtd: TL.QTD[d.ef], cor: TL.COR[d.ef]}); L.nome = (TL.EFEITOS.find(x => x[0] === d.ef) || ["", d.ef])[1].replace(/^\S+\s/, ""); }
+  else if (d.p) { const k = d.p, dd = +d.d;
+    if (k === "trocas") { const n = (L.quadros || []).length || 1; L.trocas = Math.max(n, (L.trocas || n * 4) + dd * n); }
+    else if (k === "e.vel") L.efeito.vel = Math.max(1, Math.min(12, (L.efeito.vel || 1) + dd));
+    else L[k] = Math.max(1, Math.min(24, (L[k] || 1) + dd)); }
+  else if (d.qdel != null) { const k = L.quadros.splice(+d.qdel, 1)[0]; L.img = L.quadros[0]; L.trocas = Math.max(L.quadros.length, Math.round((L.trocas || 4) / (L.quadros.length + 1)) * L.quadros.length); TL.apagarImg(k).catch(() => {}); }
+  else if (d.x === "addq") return $("#arqQ").click();
+  else if (d.x === "flip") L.flip = L.flip ? 0 : 1;
+  else if (d.x === "cobrir") { const im = TL.imgDe(L, 0); L.x = 50; L.y = 50; L.r = 0; L.px = .5; L.py = .5; if (im) L.w = Math.max(100, 100 * (H / W) * im.naturalWidth / im.naturalHeight); else L.w = 100; }
+  else if (d.x === "dup") { const c = JSON.parse(JSON.stringify(L)); c.id = uid(); c.x += 3; c.y += 3; c.nome = (c.nome || "") + " (cópia)"; cena.camadas.splice(cena.camadas.indexOf(L) + 1, 0, c); sel = c.id; }
+  else if (d.x === "del") { if (!confirm("Apagar a camada “" + (L.nome || "") + "”?")) return; cena.camadas = cena.camadas.filter(x => x !== L); sel = null; }
+  else return;
+  salvar(); lista(); painel(); });
+$("#painel").addEventListener("input", e => { const L = camSel(), el = e.target, k = el.dataset.k; if (!L || !k) return;
+  let v = el.type === "range" ? +el.value : el.value;
+  if (k.startsWith("e.")) L.efeito[k.slice(2)] = v; else L[k] = v;
+  const o = el.parentElement.querySelector("output"); if (o) o.textContent = k === "op" || k === "fase" ? Math.round(v * 100) + "%" : k === "r" ? v + "°" : v;
+  salvar(); if (k === "nome") lista(); });
+$("#arqQ").onchange = async e => { const L = camSel(), fs = [...e.target.files]; e.target.value = ""; if (!L || !fs.length) return;
+  L.quadros = L.quadros && L.quadros.length ? L.quadros : [L.img]; for (const f of fs) L.quadros.push(await guardaImg(f));
+  const n = L.quadros.length; L.trocas = Math.max(n, Math.round(n * cena.dur * 2 / n) * n); salvar(); lista(); painel(); };
+
+/* ---------- tocar na cena: escolher, arrastar, dois dedos = tamanho ---------- */
+const pts = new Map(); let arr = null;
+const ponto = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H}; };
+function acha(p){ for (const L of [...cena.camadas].reverse()) { if (!L.vis) continue; const c = TL.caixa(L, W, H); if (p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h) return L; } return null; }
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); const p = ponto(e); pts.set(e.pointerId, p);
+  if (pts.size === 1) { const L = camSel() && (() => { const c = TL.caixa(camSel(), W, H); return p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h; })() ? camSel() : acha(p);
+    if (L && L.id !== sel) { sel = L.id; lista(); painel(); }
+    arr = L ? {L, p, x: L.x, y: L.y} : null; }
+  else if (pts.size === 2 && camSel()) { const [a, b] = [...pts.values()], L = camSel(); arr = {L, pinca: Math.hypot(a.x - b.x, a.y - b.y), w: L.w, h: L.h}; } });
+cv.addEventListener("pointermove", e => { if (!pts.has(e.pointerId) || !arr) return; const p = ponto(e); pts.set(e.pointerId, p); const L = arr.L;
+  if (arr.pinca && pts.size >= 2) { const [a, b] = [...pts.values()], k = Math.hypot(a.x - b.x, a.y - b.y) / arr.pinca; L.w = Math.max(2, arr.w * k); if (L.tipo === "efeito") L.h = Math.max(2, (arr.h || 100) * k); }
+  else if (!arr.pinca) { L.x = arr.x + (p.x - arr.p.x) / W * 100; L.y = arr.y + (p.y - arr.p.y) / H * 100; } });
+const solta = e => { pts.delete(e.pointerId); if (!pts.size && arr) { arr = null; salvar(); if (aba === "lugar") painel(); } else if (pts.size === 1 && arr && arr.pinca) arr = null; };
+cv.addEventListener("pointerup", solta); cv.addEventListener("pointercancel", solta);
+
+/* ---------- desenhar ---------- */
+TL.onPronto = () => { lista(); };
+let ultimoSelo = "";
+function quadro(){
+  requestAnimationFrame(quadro);
+  if (!cena || document.hidden) return;
+  const t = rec ? (performance.now() - rec.t0) / 1000 : agora();
+  TL.desenhar(g, cena, t, W, H);
+  const L = camSel();
+  if (L && !rec) { const c = TL.caixa(L, W, H); g.save(); g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = "#f2c14e"; g.strokeRect(c.x, c.y, c.w, c.h); g.restore(); }
+  const D = cena.dur, s = rec ? "⏺ " + Math.min(rec.tot, t).toFixed(1).replace(".", ",") + " / " + rec.tot.toFixed(0) + " s" : ((t % D + D) % D).toFixed(1).replace(".", ",") + " / " + D + " s";
+  if (s !== ultimoSelo) { ultimoSelo = s; $("#selo").textContent = s; $("#selo").classList.toggle("rec", !!rec); }
+  if (rec && t >= rec.tot + .05 && rec.r.state === "recording") rec.r.stop();
+}
+requestAnimationFrame(quadro);
+
+/* ---------- gravar ---------- */
+let voltas = 2;
+function telaGravar(){ $("#gVoltas").innerHTML = [1, 2, 3, 5, 10].map(n => `<button data-v="${n}" class="${n === voltas ? "on" : ""}">${n}</button>`).join("");
+  $("#gTempo").textContent = "Vídeo de " + (cena.dur * voltas) + " s (" + voltas + " × " + cena.dur + " s)."; }
+$("#gVoltas").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { voltas = +b.dataset.v; telaGravar(); } };
+$("#bGravar").onclick = () => { if (rec) return; if (!window.MediaRecorder || !cv.captureStream) return toast("Este navegador não grava vídeo."); telaGravar(); $("#dGravar").showModal(); };
+$("#gCancelar").onclick = () => $("#dGravar").close();
+$("#gIr").onclick = () => { $("#dGravar").close();
+  const tipo = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const st = cv.captureStream(30), r = new MediaRecorder(st, tipo ? {mimeType: tipo, videoBitsPerSecond: 6e6} : {}), pd = [];
+  r.ondataavailable = ev => { if (ev.data && ev.data.size) pd.push(ev.data); };
+  r.onstop = async () => { const mime = (r.mimeType || tipo || "video/webm").split(";")[0], blob = new Blob(pd, {type: mime}), tot = rec.tot; rec = null; $("#bGravar").disabled = false;
+    st.getTracks().forEach(t => t.stop()); if (!blob.size) return toast("A gravação saiu vazia.");
+    try { await paraBiblioteca(blob, "Loop · " + cena.nome, tot); toast("Guardado na 📚 Biblioteca (" + (blob.size / 1048576).toFixed(1).replace(".", ",") + " MB).", 3500); }
+    catch (e) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = cena.nome + (mime.includes("mp4") ? ".mp4" : ".webm"); a.click(); toast("Não deu para guardar na Biblioteca; baixei o vídeo."); } };
+  sel = null; lista(); painel(); $("#bGravar").disabled = true;
+  rec = {r, t0: performance.now(), tot: cena.dur * voltas}; r.start(500); };
+function paraBiblioteca(blob, nome, dur){ return new Promise((ok, no) => { const r = indexedDB.open("tamaki-biblioteca", 1);
+  r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("itens")) r.result.createObjectStore("itens", {keyPath: "id"}); }; r.onerror = () => no(r.error);
+  r.onsuccess = () => { const db = r.result, id = "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t = db.transaction("itens", "readwrite");
+    t.objectStore("itens").put({id, origem: "loop", tipo: "video", nome, nomeManual: 1, texto: "", mime: (blob.type || "").split(";")[0], tamanho: blob.size, criado: Date.now(), dur, loop: 1, blob});
+    t.oncomplete = () => { db.close(); try { const c = new BroadcastChannel("tamaki-biblioteca"); c.postMessage({novo: id}); c.close(); } catch (e) {} ok(id); }; t.onerror = () => no(t.error); }; }); }
+
+/* ---------- conversar com o Palco e a Novel ---------- */
+$("#bPalco").onclick = async () => {
+  let P = null; try { P = JSON.parse(localStorage.getItem("palco-cfg")); } catch (e) {}
+  if (!P || !P.layers || !P.layers.length) return toast("Não achei uma cena no Palco deste aparelho. Monte o cenário lá primeiro.", 3500);
+  if (cena.camadas.length && !confirm("Trazer o cenário do Palco para uma cena NOVA de loop?\n(Esta cena continua como está.)")) return;
+  const db = await new Promise((ok, no) => { const r = indexedDB.open("palco", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const pega = k => new Promise(ok => { try { const q = db.transaction("img").objectStore("img").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch (e) { ok(null); } });
+  const pasta = id => (P.folders || []).find(f => f.id === id);
+  const geo = L => { const f = L.parent ? pasta(L.parent) : null, s = f ? +f.s || 1 : 1; return {x: 50 + (L.x - 50) * s + (f ? +f.dx || 0 : 0), y: 50 + (L.y - 50) * s + (f ? +f.dy || 0 : 0), w: L.w * s}; };
+  const vis = L => L.vis && (!L.parent || (pasta(L.parent) || {}).vis !== 0);
+  const ANI = {bob: "flutuar", sway: "balancar", breathe: "respirar", flicker: "piscar"};
+  let nome = "Palco"; const l = await listaCenas(); for (let i = 2; l.some(x => TL.norm(x.nome) === TL.norm(nome)); i++) nome = "Palco " + i;
+  const c = novaCena(nome); c.formato = P.fmt === "9:16" ? "9:16" : "16:9"; let n = 0;
+  for (const L of P.layers) { if (!vis(L)) continue; const G = geo(L), base = {id: uid(), vis: 1, x: G.x, y: G.y, w: G.w, r: +L.r || 0, op: L.op ?? 1, flip: L.flip ? 1 : 0, fase: 0, nome: L.name || "Camada"};
+    if (L.tipo === "atriz") { c.camadas.push(Object.assign(base, {tipo: "ator", ator: L.ator || "principal", anim: "nada", forca: 3, vezes: 1, pivo: "base"})); n++; continue; }
+    if (L.tipo === "particulas") { c.camadas.push(Object.assign(base, {tipo: "efeito", w: +L.w || 100, h: +L.h || 100, anim: "nada", efeito: {tipo: "poeira", qtd: 40, tam: 1, vel: 1, cor: TL.COR.poeira}})); n++; continue; }
+    if (L.tipo === "luz") continue;
+    if (L.tipo === "personagem" && L.pose !== "parada") continue;
+    if ((!L.tipo || L.tipo === "decoracao") && L.role && !["always", "closed", "eyeopen"].includes(L.role)) continue;
+    const b = L.img && await pega(L.img); if (!b) continue;
+    const k = await guardaImg(b), an = ANI[L.idle];
+    c.camadas.push(Object.assign(base, {tipo: "img", img: k, px: L.px ?? .5, py: L.py ?? .5, anim: an || "nada", forca: an ? Math.min(10, +L.ia || 3) : 3, vezes: an ? Math.max(1, Math.round((+L.is || 1) * c.dur / 3.14)) : 1})); n++; }
+  db.close();
+  if (!n) return toast("O Palco não tem camadas visíveis com imagem.");
+  await TL.salvar(c); await abrir(nome); toast(n + " camadas vieram do Palco. Agora escolha o que se mexe.", 3500);
+};
+$("#bNovel").onclick = async () => { const linha = "cena loop " + cena.nome + " com fade";
+  try { await navigator.clipboard.writeText(linha); toast("Copiado! Cole no roteiro da Novel: " + linha, 4500); }
+  catch (e) { prompt("Cole esta linha no roteiro da Novel:", linha); } };
+
+abrir(localStorage.getItem("loop-aberta"));
+})();
+</script>
+</body>
+</html>

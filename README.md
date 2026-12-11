@@ -8,6 +8,7 @@ App que junta todos os projetos, um por aba, sem rolar a página.
 | Tamaki | Site que já existe: `/Tamaki_Personagem/` |
 | Escrita | Pasta dentro deste repositório (`projetos/`) |
 | Novel | `novel.html`: engine de visual novel point-and-click (roteiro estilo Ren'Py, artes do tablet, gravação em vídeo) |
+| Cenas em loop | `loop.html`: cenas de fundo em loop perfeito (estilo painel de VTuber), puxa o cenário do Palco e vira fundo na Novel (`cena loop nome`) |
 | Reunião | Junta Universo, Ficha da Tamaki, Biblioteca de Escrita e visual novel numa nota só |
 
 ## Como publicar
