@@ -19,7 +19,7 @@
       if (e.m !== 8) throw new Error("Compactação do EPUB não reconhecida.");
       return new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
     };
-    return {ler, texto: async n => { const b = await ler(n); return b ? b.text() : null; }};
+    return {ler, nomes: [...itens.keys()].filter(n => !/\/$|^__MACOSX|(?:^|\/)\./.test(n)), texto: async n => { const b = await ler(n); return b ? b.text() : null; }};
   }
   const juntar = (base, rel) => { const s = base.split("/"); s.pop(); for (const x of rel.split("/")) { if (x === "..") s.pop(); else if (x && x !== ".") s.push(x); } return s.join("/"); };
   const soltar = t => { try { return decodeURIComponent(t); } catch (e) { return t; } };
@@ -53,8 +53,8 @@
     })(doc.body, false);
   }
 
-  async function lerEpub(buf) {
-    const z = await abrirZip(buf), cont = await z.texto("META-INF/container.xml");
+  async function lerEpub(z) {
+    const cont = await z.texto("META-INF/container.xml");
     if (!cont) throw new Error("Este arquivo não é um EPUB válido.");
     const cif = await z.texto("META-INF/encryption.xml");
     if (cif && nomes(xml(cif), "EncryptedData").some(e => !/idpf\.org\/2008\/embedding|ns\.adobe\.com\/pdf\/enc#RC/.test((nomes(e, "EncryptionMethod")[0] || e).getAttribute("Algorithm") || "")))
@@ -108,9 +108,22 @@
     if (ini.length < 2) { ini = [{t: "Parte 1", i: 0}]; let n = 0; blocos.forEach((b, i) => { if (n > 15000) { ini.push({t: "Parte " + (ini.length + 1), i}); n = 0; } n += b.x.length; }); }
     return {titulo: nome.replace(/\.txt$/i, "").replace(/[_-]+/g, " ").trim() || "Livro", autor: "", capa: null, caps: cortar(blocos, ini)};
   }
+  /* EPUB, Word e LibreOffice são .zip por dentro; e às vezes o livro vem mesmo dentro de um .zip comum */
+  async function lerZip(buf, n, diz) {
+    const z = await abrirZip(buf), tem = x => z.nomes.includes(x);
+    if (tem("word/document.xml")) return G.Livro._.lerDocx(buf, n);
+    if (tem("META-INF/container.xml")) return lerEpub(z);
+    if (tem("content.xml")) return G.Livro._.lerOdt(z, n);
+    const c = z.nomes.find(x => /(?:^|\/)META-INF\/container\.xml$/i.test(x));   // EPUB compactado com uma pasta a mais
+    if (c) { const p = c.slice(0, -"META-INF/container.xml".length); return lerEpub({ler: x => z.ler(p + x), texto: x => z.texto(p + x)}); }
+    for (const e of [/\.epub$/i, /\.docx$/i, /\.pdf$/i, /\.odt$/i, /\.doc$/i, /\.txt$/i]) { const l = z.nomes.find(x => e.test(x)); if (l) return ler(new File([await z.ler(l)], l.split("/").pop()), diz); }
+    if (z.nomes.filter(x => /\.(?:jpe?g|png|webp)$/i.test(x)).length > z.nomes.length / 2) throw new Error(`“${n}” só tem imagens (parece quadrinho ou mangá), sem texto para a voz ler.`);
+    if (tem("xl/workbook.xml") || tem("ppt/presentation.xml")) throw new Error(`“${n}” é uma planilha ou apresentação, não um livro.`);
+    throw new Error(`Não achei um livro dentro de “${n}”. Lá tem: ${z.nomes.slice(0, 3).join(", ") || "nada"}.`);
+  }
   async function ler(arquivo, diz = () => {}) {
     const buf = await arquivo.arrayBuffer(), u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), n = arquivo.name || "livro";
-    if (u[0] === 0x50 && u[1] === 0x4b) return await (await abrirZip(buf)).ler("word/document.xml") ? G.Livro._.lerDocx(buf, n) : lerEpub(buf);
+    if (u[0] === 0x50 && u[1] === 0x4b) return lerZip(buf, n, diz);
     if (u[0] === 0xd0 && u[1] === 0xcf) return G.Livro._.lerDoc(buf, n);
     if (u[0] === 0x7b && u[1] === 0x5c) throw new Error("Este documento é RTF. Abra no Word ou no Google Docs, salve como .docx e tente de novo.");
     if (u[0] === 0x25 && u[1] === 0x50) return G.Livro._.lerPdf(buf, n, diz);

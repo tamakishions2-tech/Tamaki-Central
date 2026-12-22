@@ -127,6 +127,16 @@
     return {titulo: v("title") || nomeDe(nome), autor: v("creator"), capa: null, caps: capitulos(blocos)};
   }
 
+  /* ---------- LibreOffice (.odt) ---------- */
+  async function lerOdt(z, nome) {
+    const d = new DOMParser().parseFromString(await z.texto("content.xml"), "application/xml"), blocos = [];
+    for (const n of ["tracked-changes", "note", "annotation", "table-of-content"]) [...d.getElementsByTagNameNS("*", n)].forEach(e => e.remove());
+    for (const n of ["s", "tab", "line-break"]) [...d.getElementsByTagNameNS("*", n)].forEach(e => e.replaceWith(" "));
+    for (const e of d.getElementsByTagName("*")) if (/^text:[ph]$/.test(e.tagName)) { const t = limpa(e.textContent); if (/[\p{L}\d]/u.test(t)) blocos.push(e.localName === "h" && t.length < 200 ? {x: t, h: 1, n: -(+e.getAttribute("text:outline-level") || 1)} : TIT.test(t) && !/[.,;]$/.test(t) ? {x: t, h: 1, n: -9} : {x: t}); }
+    if (!blocos.length) throw new Error("Não achei texto neste documento.");
+    return {titulo: nomeDe(nome), autor: "", capa: null, caps: capitulos(blocos)};
+  }
+
   /* ---------- Word antigo (.doc, até 2003) ---------- */
   function lerDoc(buf, nome) {
     const d = new DataView(buf), u = new Uint8Array(buf), ruim = () => new Error("Não consegui ler este .doc. Abra no Word ou no Google Docs, salve como .docx e tente de novo."), u32 = o => d.getUint32(o, true), u16 = o => d.getUint16(o, true);
@@ -150,5 +160,5 @@
       if (!blocos.length) throw 0; return {titulo: nomeDe(nome), autor: "", capa: null, caps: capitulos(blocos)};
     } catch (e) { throw e instanceof Error && /senha/.test(e.message) ? e : ruim(); }
   }
-  Object.assign(G.Livro._, {lerPdf, lerDocx, lerDoc});
+  Object.assign(G.Livro._, {lerPdf, lerDocx, lerDoc, lerOdt});
 })(window);

@@ -113,9 +113,9 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
   </div>
 </footer>
 <dialog id="folha"></dialog>
-<input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.txt,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
+<input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.odt,.txt,.zip,application/zip,application/vnd.oasis.opendocument.text,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
 <audio id="som" preload="auto"></audio>
-<script src="livro.js"></script><script src="documentos.js"></script><script src="polir.js"></script><script src="lame.js"></script>
+<script src="livro.js?v=3"></script><script src="documentos.js?v=3"></script><script src="polir.js?v=3"></script><script src="lame.js?v=3"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), som = $("#som");
