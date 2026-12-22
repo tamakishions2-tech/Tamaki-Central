@@ -57,7 +57,7 @@ a{color:var(--ouro)}
 .faixa{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:14px;color:var(--fraco);font-variant-numeric:tabular-nums;min-height:28px}
 .faixa b{font-weight:500;color:var(--txt)}.faixa>span{min-width:150px;text-align:right}
 .trilho{height:8px;border-radius:4px;background:var(--mesa2);overflow:hidden}.trilho i{display:block;height:100%;width:0;background:var(--verde);border-radius:4px;transition:width .3s}
-#tocador{grid-template-columns:minmax(0,1fr)}#btGerar{min-width:112px;white-space:nowrap}#btGerar.on{background:none;box-shadow:inset 0 0 0 2px var(--verde)}
+#tocador{grid-template-columns:minmax(0,1fr)}#btGerar{min-width:112px;white-space:nowrap}#btMus{white-space:nowrap}#btMus.on{color:var(--ouro)}#btGerar.on{background:none;box-shadow:inset 0 0 0 2px var(--verde)}
 .livro .trilho{height:5px;margin-top:8px}.livro .trilho i{background:var(--ouro)}
 input[type=range]{width:100%;min-width:0;margin:0;height:28px;accent-color:var(--ouro)}
 .teclas{display:flex;align-items:center;gap:10px}
@@ -74,11 +74,11 @@ dialog h3{font-size:17px;font-weight:600;margin:18px 0 8px}dialog .fim{display:f
 dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--linha);background:var(--fundo);padding:0 14px}
 .linha{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:8px;min-height:60px;text-align:left}
 .linha[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ouro)}
-.passo{display:flex;align-items:center;gap:10px;margin-bottom:10px}.passo span{flex:1}
+.linha.par{padding:0 0 0 18px;background:var(--mesa2);border-radius:12px}.linha.par span{flex:1;overflow-wrap:anywhere}.passo{display:flex;align-items:center;gap:10px;margin-bottom:10px}.passo span{flex:1}
 @media (max-width:820px){#caps{position:absolute;z-index:3;inset:0 auto 0 0;width:min(360px,86vw);display:none;box-shadow:0 0 0 100vw #070b11b8}#caps.on{display:block}main{position:relative}}
 @media (min-width:821px){#btCaps{display:none}}
 @media (max-width:560px){header{padding-inline:8px;gap:2px}.lig span{display:none}}
-@media (max-width:760px){.teclas #play{min-width:0;flex:1;padding:0 10px;white-space:nowrap}.teclas .voz span,.teclas .vao{display:none}.teclas .voz{padding:0 6px}.teclas{gap:6px}.teclas .liso{padding:0 8px}}
+@media (max-width:760px){.teclas #play{min-width:0;flex:1;padding:0 10px;white-space:nowrap}.teclas .voz span,.teclas .vao,#btMus span{display:none}.teclas .voz{padding:0 6px}.teclas{gap:6px}.teclas .liso{padding:0 8px}}
 @media (max-width:560px){.faixa{grid-template-columns:auto 1fr auto;gap:8px;font-size:13px}.faixa>span{min-width:0}#btGerar{min-width:0;padding:0 12px}}
 @media (max-width:480px){.teclas{flex-wrap:wrap}#btGerar{flex:1 0 100%}}
 @media (max-height:560px){header{padding-block:4px}header button{min-height:44px}#tocador{padding-block:6px;gap:4px}.teclas button{min-height:44px}.faixa{min-height:22px}input[type=range]{height:22px}#texto{padding-top:10px}}
@@ -119,6 +119,7 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
     <button class="ouro" id="play">▶ Ouvir</button>
     <button class="liso" id="mais" aria-label="Pular um parágrafo">▶▶</button>
     <button class="liso" id="vel" aria-label="Velocidade">1×</button>
+    <button class="liso" id="btMus" aria-label="Música de fundo">♪<span> Música</span></button>
     <div class="vao"></div>
     <button id="btGerar">Gerar voz</button>
   </div>
@@ -127,12 +128,28 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
 </footer>
 <dialog id="folha"></dialog>
 <input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.odt,.txt,.zip,application/zip,application/vnd.oasis.opendocument.text,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
+<input type="file" id="arqMus" accept="audio/*" multiple hidden>
 <input type="file" id="arqCapa" accept="image/*" hidden>
 <audio id="som" preload="auto"></audio>
-<script src="livro.js?v=5"></script><script src="documentos.js?v=5"></script><script src="polir.js?v=5"></script><script src="lame.js?v=5"></script>
+<script src="livro.js?v=5"></script><script src="documentos.js?v=5"></script><script src="polir.js?v=5"></script><script src="lame.js?v=5"></script><script src="musica.js?v=6"></script>
 <script>
 "use strict";
-const $ = s => document.querySelector(s), som = $("#som");
+const $ = s => document.querySelector(s);
+/* Quem toca o livro: o <audio> normal (toca com a tela apagada) ou, no modo "junto com outro app", o WebAudio,
+   que não pede o som só para si; assim o YouTube Music não é interrompido nem manda o livro parar. */
+const somWeb = {_src: "", _p: 0, _v: 0, paused: true, ended: false, onended: null, ontimeupdate: null, playbackRate: 1, defaultPlaybackRate: 1,
+  _para() { this._v++; clearInterval(this._r); if (this._n) { this._p = this.currentTime; this._n.onended = null; try { this._n.stop(); } catch (e) {} this._n = null; } },
+  get src() { return this._src; },
+  set src(u) { this._para(); this._p = 0; this.ended = false; this._src = u; this._c = this._c || new AudioContext(); this._b = fetch(u).then(r => r.arrayBuffer()).then(b => this._c.decodeAudioData(b)); this._b.catch(() => {}); },
+  removeAttribute() { this._para(); this._p = 0; this._src = ""; this._b = null; this.paused = true; },
+  get currentTime() { return this._n ? this._p + this._c.currentTime - this._t : this._p; },
+  set currentTime(t) { const toca = !this.paused; this._para(); this._p = Math.max(0, t); if (toca) this.play(); },
+  async play() { if (!this._b) return; this._para(); this.paused = false; this.ended = false; const eu = this._v; if (this._c.state !== "running") await this._c.resume(); const b = await this._b; if (eu !== this._v || this.paused) return;
+    const n = this._n = this._c.createBufferSource(); n.buffer = b; n.connect(this._c.destination); this._t = this._c.currentTime; n.start(0, Math.min(this._p, b.duration)); this._r = setInterval(() => this.ontimeupdate && this.ontimeupdate(), 250);
+    n.onended = () => { this._para(); this.paused = true; this.ended = true; this.onended && this.onended(); }; },
+  pause() { this._para(); this.paused = true; }};
+const somEl = $("#som"); let junto = false; try { junto = localStorage.getItem("leitor-junto") === "1"; } catch (e) {}
+const som = new Proxy({}, {get: (_, k) => { const a = junto ? somWeb : somEl, v = a[k]; return typeof v === "function" && !/^on/.test(k) ? v.bind(a) : v; }, set: (_, k, v) => { if (/^on/.test(k)) somEl[k] = somWeb[k] = v; else (junto ? somWeb : somEl)[k] = v; return true; }});
 const el = (t, a = {}, ...f) => { const e = document.createElement(t); for (const k in a) k in e ? e[k] = a[k] : e.setAttribute(k, a[k]); e.append(...f); return e; };
 const ler = (k, p) => { try { const v = localStorage.getItem(k); return v == null ? p : v; } catch (e) { return p; } };
 const por = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -256,6 +273,7 @@ function tempo() {
   $("#t2").textContent = pc === 100 ? "Tudo pronto" : gerando && faltaMin ? `${ok.size} de ${n} · ~${faltaMin} min` : `${ok.size} de ${n}`;
 }
 function botoes() {
+  tocarMusica();
   $("#play").textContent = querTocar ? "❚❚ Pausar" : I || (som.src && som.currentTime) ? "▶ Continuar" : "▶ Ouvir"; $("#play").disabled = !PED.length; const cheio = prontos() === PED.length, g = $("#btGerar"); g.textContent = gerando ? "Parar" : cheio ? "Voz pronta" : "Gerar voz"; g.classList.toggle("on", !!gerando); g.disabled = cheio && !gerando;
   $("#btGerar").hidden = tablet(); $("#linhaVoz").hidden = tablet() && !prontos(); $("#lig").hidden = !codigo();
   const nv = nomeVoz(voz() || (tablet() ? "tablet" : "")), v = E.vozes.find(x => x.id === voz()) || (nv && {nome: nv}), f = $("#btVoz .foto"); $("#btVoz span").textContent = v ? v.nome : "Escolher voz"; f.style.backgroundImage = v && v.foto ? `url("${v.foto}")` : ""; f.textContent = v && !v.foto ? v.nome[0] : "";
@@ -280,8 +298,9 @@ function falarTablet(i) {
   u.onstart = () => comecou = true; u.onerror = e => { if (!/interrupted|canceled/.test(e.error)) falhou(); };
   u.onend = () => setTimeout(() => { if (fala === eu && querTocar) proximo(); }, PED[i] ? PED[i].s * 500 : 0);
   speechSynthesis.speak(u); setTimeout(() => { if (!comecou) falhou(); }, 9000);
-  if (!acesa && navigator.wakeLock) navigator.wakeLock.request("screen").then(t => { acesa = t; t.onrelease = () => acesa = null; }).catch(() => {});
+  acender();
 }
+function acender() { if (!acesa && navigator.wakeLock) navigator.wakeLock.request("screen").then(t => { acesa = t; t.onrelease = () => acesa = null; if (!querTocar) t.release(); }).catch(() => {}); }
 async function tocarPedaco(i, em = 0) {
   calar(); I = i; L.pos = {c: C, i}; salvarLivro(L);
   if (!SONS[i]) { som.pause(); som.removeAttribute("src"); pintar(true); if (tablet() && querTocar) falarTablet(i); return; }   // o gerador chama de novo quando ficar pronto
@@ -298,7 +317,7 @@ function proximo() {
 som.onended = proximo;
 som.ontimeupdate = tempo;
 async function ouvir() {
-  querTocar = true; recado(""); botoes(); midia(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  querTocar = true; recado(""); botoes(); midia(); if (junto) acender(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   if (SONS[I]) { if (som.src) som.play().catch(() => {}); else tocarPedaco(I); } else tocarPedaco(I);
   if (!tablet() && (!voz() || prontos() < PED.length || livroTodo)) gerar();
 }
@@ -366,7 +385,7 @@ async function gerar() {
 let urls = [];
 function lido(l) { if (l.pos.fim) return 100; const n = l.caps.map(c => c.paras.reduce((s, p) => s + p.x.length, 0)), t = n.reduce((a, b) => a + b, 0) || 1, p = pedDe(l.caps[l.pos.c]); return Math.floor((n.slice(0, l.pos.c).reduce((a, b) => a + b, 0) + n[l.pos.c] * l.pos.i / Math.max(1, p.length)) / t * 100); }
 async function estante() {
-  querTocar = livroTodo = false; pararGerar(); calar(); som.pause(); som.removeAttribute("src"); L = null;
+  querTocar = livroTodo = false; pararGerar(); calar(); som.pause(); som.removeAttribute("src"); tocarMusica(); L = null;
   const ls = (await bd("livros", "readonly", s => s.getAll())).sort((a, b) => (b.lido || 0) - (a.lido || 0)); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   $("#vazio").hidden = ls.length > 0; $("#grade").replaceChildren(...ls.map(l => { const u = l.capa && URL.createObjectURL(l.capa); if (u) urls.push(u);
     const k = el("div", {className: "capa", textContent: u ? "" : l.titulo}); if (u) k.style.backgroundImage = `url(${u})`;
@@ -383,6 +402,24 @@ $("#arq").onchange = async e => {
     await salvarLivro(l); $("#folha").close(); abrirLivro(l);
   } catch (x) { folha("Não deu para abrir", el("p", {textContent: x.message || String(x)}), /kindle|DRM/i.test(x.message) ? fim(["Ver opções", folhaKindle], ["Escolher outro", () => $("#arq").click(), 1]) : fim(["Escolher outro", () => $("#arq").click(), 1])); }
 };
+
+/* ---------- música de fundo: toca enquanto o livro toca ---------- */
+let previa = false; Musica.volume(+ler("leitor-mus-vol", .25)); Musica.escolher(ler("leitor-mus", ""));
+function tocarMusica() { const id = ler("leitor-mus", ""); Musica.tocar(!!id && !junto && (querTocar || previa)); $("#btMus").classList.toggle("on", !!id || junto); }
+async function folhaMusica() {
+  const id = ler("leitor-mus", ""), minhas = await Musica.todas().catch(() => []), escolher = async x => { por("leitor-mus", x); await Musica.escolher(x); previa = !!x; tocarMusica(); folhaMusica(); };
+  const op = (x, t) => { const b = el("button", {className: "linha", textContent: t, onclick: () => escolher(x)}); b.setAttribute("aria-pressed", !junto && id === x); return b; };
+  const vol = el("input", {type: "range", min: 0, max: 100, value: Math.round(Math.sqrt(+ler("leitor-mus-vol", .25)) * 100), oninput: e => { const v = (e.target.value / 100) ** 2; por("leitor-mus-vol", v); Musica.volume(v); }}); vol.setAttribute("aria-label", "Volume da música");
+  const troca = el("button", {textContent: junto ? "Desligar" : "Ligar", className: junto ? "ouro" : "", onclick: () => { mudarJunto(!junto); folhaMusica(); }});
+  const dentro = junto ? [] : [el("div", {className: "passo"}, el("b", {textContent: "Volume"}), vol), op("", "Sem música"), ...Object.entries(Musica.SONS).map(([k, v]) => op(k, v[0])),
+    ...(minhas.length ? [op("minhas", `Minhas músicas (${minhas.length})`)] : []), ...minhas.map(m => el("div", {className: "linha par"}, el("span", {textContent: m.nome}), el("button", {className: "liso", textContent: "Tirar", onclick: async () => { await Musica.tirar(m.id); if (minhas.length === 1 && id === "minhas") por("leitor-mus", ""); await Musica.escolher(ler("leitor-mus", "")); tocarMusica(); folhaMusica(); }}))),
+    el("button", {className: "linha", textContent: "＋ Pôr músicas do tablet", onclick: () => $("#arqMus").click()})];
+  folha("Música de fundo", el("div", {className: "passo"}, el("span", {textContent: "Tocar junto com outro app (YouTube Music, Spotify)"}), troca),
+    ...(junto ? [el("ol", {}, ...["Divida a tela: o Leitor de um lado e o app de música do outro.", "Dê play na música e depois toque em Ouvir aqui.", "Ajuste o volume da música no próprio app dela."].map(t => el("li", {textContent: t}))), el("p", {textContent: "Neste modo o livro toca só em 1× e a tela fica acesa. Se a música parar mesmo assim, use os sons daqui."})] : []), ...dentro, fim());
+}
+function mudarJunto(v) { const era = querTocar; pausar(); som.removeAttribute("src"); junto = v; por("leitor-junto", v ? "1" : "0"); som.removeAttribute("src"); previa = false; verVel(); if (era) ouvir(); else botoes(); }
+$("#btMus").onclick = folhaMusica; $("#folha").addEventListener("close", () => { previa = false; if (L) tocarMusica(); });
+$("#arqMus").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; try { for (const f of fs) await Musica.por(f); por("leitor-mus", "minhas"); await Musica.escolher("minhas"); previa = true; tocarMusica(); folhaMusica(); } catch (x) { folha("Não deu para guardar a música", el("p", {textContent: "O tablet pode estar sem espaço. Tente com menos músicas."}), fim()); } };
 
 /* ---------- janelas ---------- */
 function folha(t, ...f) { const d = $("#folha"); d.replaceChildren(el("h2", {textContent: t}), ...f); if (!d.open) d.showModal(); }
@@ -469,7 +506,7 @@ $("#btCaps").onclick = e => { e.stopPropagation(); $("#caps").classList.toggle("
 $("#play").onclick = () => querTocar && !(som.src && som.paused) ? pausar() : ouvir();   // se o Android pausou sozinho, volta a tocar
  $("#menos").onclick = () => paragrafo(-1); $("#mais").onclick = () => paragrafo(1); $("#btGerar").onclick = () => { if (gerando) { livroTodo = false; pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); pintar(); } else gerar(); }; $("#btVoz").onclick = folhaVoz;
 $("#barra").oninput = () => { arrasta = true; const alvo = $("#barra").value / 1000 * antes(PED.length); let i = 0; while (i + 1 < PED.length && antes(i + 1) <= alvo) i++; $("#t1").textContent = `Parágrafo ${PED[i].a + 1} de ${paras.length}`; }; $("#barra").onchange = () => { arrasta = false; irTempo($("#barra").value / 1000 * antes(PED.length)); };
-const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => $("#vel").textContent = String(ler("leitor-vel", 1)).replace(".", ",") + "×";
+const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => { $("#vel").textContent = String(ler("leitor-vel", 1)).replace(".", ",") + "×"; $("#vel").hidden = junto; };
 $("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); if (fala && querTocar) tocarPedaco(I); };
 document.addEventListener("visibilitychange", async () => { if (!document.hidden && gerando) try { trava = await navigator.wakeLock.request("screen"); } catch (e) {} });
 // altura de verdade da janela (tela dividida e barras do navegador escondiam o tocador)
