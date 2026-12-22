@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#131b26">
+<meta name="theme-color" content="#131b26"><meta name="color-scheme" content="dark">
 <title>Leitor de Livros</title>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
 <style>
 @font-face{font-family:Lexend;src:url(lexend.woff2) format("woff2");font-weight:100 900}
-:root{--fundo:#131b26;--mesa:#1b2634;--mesa2:#26344a;--linha:#33445c;--txt:#e6e9ee;--fraco:#9fb0c6;--ouro:#eab84f;--tinta:#1a1405;--ruim:#ff9d8a;--letra:20px}
+:root{color-scheme:dark;--verde:#7fd69a;--fundo:#131b26;--mesa:#1b2634;--mesa2:#26344a;--linha:#33445c;--txt:#e6e9ee;--fraco:#9fb0c6;--ouro:#eab84f;--tinta:#1a1405;--ruim:#ff9d8a;--letra:20px}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--fundo);color:var(--txt);font:400 16px/1.5 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{background:var(--fundo);color:var(--txt);font:400 16px/1.5 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;position:fixed;inset:0 0 auto;height:var(--alt,100dvh);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--mesa2);border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
@@ -42,17 +42,24 @@ a{color:var(--ouro)}
 .cap{display:flex;gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 12px;background:none;text-align:left;line-height:1.35;color:var(--fraco)}
 .cap span{flex:1;min-width:0;overflow-wrap:anywhere}.cap small{font-size:13px;color:var(--ouro);white-space:nowrap}
 .cap[aria-current=true]{background:var(--mesa2);color:var(--txt);font-weight:500}
-#texto{flex:1;overflow:auto;padding:20px clamp(20px,5vw,64px) 40vh;font-size:var(--letra);line-height:1.8;letter-spacing:.01em}
+#texto{flex:1;overflow:auto;padding:20px clamp(16px,5vw,64px) 40vh;font-size:var(--letra);line-height:1.8;letter-spacing:.01em}
 #texto>*{max-width:calc(var(--letra)*34);margin:0 auto .9em;border-radius:8px;transition:color .4s,background .3s}
 #texto h2{font-size:1.25em;line-height:1.4;font-weight:600}
-#texto .falta{color:#8495ab}
-#texto .agora{background:#eab84f24;box-shadow:0 0 0 8px #eab84f24;color:#fff}
+#texto>p,#texto>h2{position:relative;padding-left:34px;cursor:pointer}
+#texto>*::before{content:"";position:absolute;left:6px;top:.62em;width:10px;height:10px;border-radius:50%;background:var(--verde)}
+#texto .falta{color:#8d9db3}#texto .falta::before{background:none;box-shadow:inset 0 0 0 2px #4c5f7a}
+#texto .fazendo::before{box-shadow:none;background:var(--verde);animation:pulsa 1s infinite alternate}@keyframes pulsa{to{opacity:.2}}
+#texto .agora{background:#eab84f24;color:#fff}#texto .agora::before{content:"▶";background:none;box-shadow:none;color:var(--ouro);width:auto;height:auto;top:0;left:4px;font-size:.8em;line-height:2.2;animation:none}
 /* tocador */
 #tocador{flex:none;background:var(--mesa);padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px}
 .recado{display:flex;align-items:center;gap:12px;color:var(--fraco);font-size:15px;min-height:28px}
 .recado span{flex:1}.recado.ruim span{color:var(--ruim)}.recado button{min-height:44px;flex:none}
-.faixa{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--fraco);font-variant-numeric:tabular-nums}
-input[type=range]{flex:1;min-width:0;height:36px;accent-color:var(--ouro)}
+.faixa{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:14px;color:var(--fraco);font-variant-numeric:tabular-nums;min-height:28px}
+.faixa b{font-weight:500;color:var(--txt)}.faixa>span{min-width:150px;text-align:right}
+.trilho{height:8px;border-radius:4px;background:var(--mesa2);overflow:hidden}.trilho i{display:block;height:100%;width:0;background:var(--verde);border-radius:4px;transition:width .3s}
+#tocador{grid-template-columns:minmax(0,1fr)}#btGerar{min-width:112px;white-space:nowrap}#btGerar.on{background:none;box-shadow:inset 0 0 0 2px var(--verde)}
+.livro .trilho{height:5px;margin-top:8px}.livro .trilho i{background:var(--ouro)}
+input[type=range]{width:100%;min-width:0;margin:0;height:28px;accent-color:var(--ouro)}
 .teclas{display:flex;align-items:center;gap:10px}
 .teclas #play{min-width:150px}
 .teclas .voz{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;min-width:0;max-width:240px}
@@ -70,8 +77,12 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
 .passo{display:flex;align-items:center;gap:10px;margin-bottom:10px}.passo span{flex:1}
 @media (max-width:820px){#caps{position:absolute;z-index:3;inset:0 auto 0 0;width:min(360px,86vw);display:none;box-shadow:0 0 0 100vw #070b11b8}#caps.on{display:block}main{position:relative}}
 @media (min-width:821px){#btCaps{display:none}}
-@media (max-width:560px){header{padding-inline:8px;gap:2px}.teclas #play{min-width:0;flex:1}.teclas .voz span,.lig span{display:none}.teclas .voz{padding:0 6px}.teclas .vao{display:none}.teclas{gap:6px}.teclas .liso{padding:0 8px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:560px){header{padding-inline:8px;gap:2px}.lig span{display:none}}
+@media (max-width:760px){.teclas #play{min-width:0;flex:1;padding:0 10px;white-space:nowrap}.teclas .voz span,.teclas .vao{display:none}.teclas .voz{padding:0 6px}.teclas{gap:6px}.teclas .liso{padding:0 8px}}
+@media (max-width:560px){.faixa{grid-template-columns:auto 1fr auto;gap:8px;font-size:13px}.faixa>span{min-width:0}#btGerar{min-width:0;padding:0 12px}}
+@media (max-width:480px){.teclas{flex-wrap:wrap}#btGerar{flex:1 0 100%}}
+@media (max-height:560px){header{padding-block:4px}header button{min-height:44px}#tocador{padding-block:6px;gap:4px}.teclas button{min-height:44px}.faixa{min-height:22px}input[type=range]{height:22px}#texto{padding-top:10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -100,22 +111,25 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
   </section>
 </main>
 <footer id="tocador" hidden>
-  <div class="recado" id="recado" role="status"><span></span><button hidden></button></div>
-  <div class="faixa"><span id="t1">0:00</span><input type="range" id="barra" min="0" max="1000" value="0" aria-label="Posição no capítulo"><span id="t2">0:00</span></div>
+  <div class="recado" id="recado" role="status" hidden><span></span><button hidden></button></div>
   <div class="teclas">
     <button class="voz" id="btVoz" aria-label="Escolher a voz"><i class="foto"></i><span>Voz</span></button>
     <div class="vao"></div>
-    <button class="liso" id="menos" aria-label="Voltar 15 segundos">−15s</button>
+    <button class="liso" id="menos" aria-label="Voltar um parágrafo">◀◀</button>
     <button class="ouro" id="play">▶ Ouvir</button>
-    <button class="liso" id="mais" aria-label="Avançar 15 segundos">+15s</button>
-    <div class="vao"></div>
+    <button class="liso" id="mais" aria-label="Pular um parágrafo">▶▶</button>
     <button class="liso" id="vel" aria-label="Velocidade">1×</button>
+    <div class="vao"></div>
+    <button id="btGerar">Gerar voz</button>
   </div>
+  <div class="faixa"><b>Leitura</b><input type="range" id="barra" min="0" max="1000" value="0" aria-label="Progresso da leitura"><span id="t1"></span></div>
+  <div class="faixa"><b>Voz gerada</b><div class="trilho" id="trilho" role="progressbar" aria-label="Voz gerada" aria-valuemin="0" aria-valuemax="100"><i></i></div><span id="t2"></span></div>
 </footer>
 <dialog id="folha"></dialog>
 <input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.odt,.txt,.zip,application/zip,application/vnd.oasis.opendocument.text,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
+<input type="file" id="arqCapa" accept="image/*" hidden>
 <audio id="som" preload="auto"></audio>
-<script src="livro.js?v=3"></script><script src="documentos.js?v=3"></script><script src="polir.js?v=3"></script><script src="lame.js?v=3"></script>
+<script src="livro.js?v=4"></script><script src="documentos.js?v=4"></script><script src="polir.js?v=4"></script><script src="lame.js?v=4"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), som = $("#som");
@@ -199,7 +213,7 @@ const medio = () => { const p = PED.filter((_, i) => SONS[i]), n = p.reduce((s, 
 const dur = i => SONS[i] ? SONS[i].dur : PED[i].t.length * medio();
 const antes = i => { let s = 0; for (let k = 0; k < i; k++) s += dur(k); return s; };
 
-function recado(t, erro, botao, fn) { const r = $("#recado"); r.classList.toggle("ruim", !!erro); r.firstElementChild.textContent = t || ""; const b = r.lastElementChild; b.hidden = !botao; b.textContent = botao || ""; b.onclick = fn || null; }
+function recado(t, erro, botao, fn) { const r = $("#recado"); r.hidden = !t; r.classList.toggle("ruim", !!erro); r.firstElementChild.textContent = t || ""; const b = r.lastElementChild; b.hidden = !botao; b.textContent = botao || ""; b.onclick = fn || null; }
 const MOTIVO = {
   semaviso: ["Confira se o CODIGO escrito na célula do Kaggle é igual ao daqui, letra por letra.", "Se é igual, a célula ainda não chegou na parte do link: espere aparecer “Pronto! Código de ligação” no Kaggle.", "Se no Kaggle aparecer “Não consegui baixar o Estúdio de voz”, a Internet do notebook está desligada."],
   acabou: ["A voz se desliga sozinha depois de 2 horas e meia, para não gastar sua cota.", "Rode a célula de novo no Kaggle e espere aparecer “Pronto!”."],
@@ -211,7 +225,7 @@ function mostrarErro(e) {
 async function abrirCap(c, i = 0) {
   som.pause(); som.removeAttribute("src"); C = c; PED = Livro.pedacos(cap()); SONS = []; I = Math.min(i, Math.max(0, PED.length - 1));
   L.pos = {c, i: I}; salvarLivro(L); $("#caps").classList.remove("on");
-  paras = cap().paras.map((p, k) => { const e = el(p.h ? "h2" : "p", {textContent: p.x}); e.onclick = () => { const q = PED.findIndex(x => x.a <= k && x.b >= k); if (q >= 0 && !getSelection().toString()) irPara(q); }; return e; });
+  paras = cap().paras.map((p, k) => { const e = el(p.h ? "h2" : "p", {textContent: p.x}); e.onclick = () => { const q = PED.findIndex(x => x.a <= k && x.b >= k); if (q >= 0 && !getSelection().toString()) { querTocar = true; tocarPedaco(q); ouvir(); } }; return e; });
   $("#texto").replaceChildren(...paras); $("#texto").scrollTop = 0;
   await carregarSons(); desenharCaps(); pintar(true); recado(resumo());
 }
@@ -222,17 +236,24 @@ async function carregarSons() {
   SONS = []; ks.forEach((k, i) => { if (k[3] < PED.length && PED[k[3]].t === vs[i].t) SONS[k[3]] = vs[i]; });
 }
 const prontos = () => PED.reduce((n, _, i) => n + !!SONS[i], 0);
-function resumo() { const n = prontos(); return !PED.length ? "Este capítulo não tem texto para ler." : n === PED.length ? "Capítulo pronto. Dá para ouvir sem internet." : n ? "Uma parte deste capítulo já está pronta." : "Toque em Ouvir para preparar este capítulo."; }
+function resumo() { return !PED.length ? "Esta parte não tem texto para ler." : prontos() ? "" : "Toque em Ouvir. Ou toque em um parágrafo para começar por ele."; }
+let fazendo = -1, faltaMin = 0;
 function pintar(rola) {
-  paras.forEach((e, k) => e.classList.remove("agora", "falta"));
+  paras.forEach(e => e.classList.remove("agora", "falta", "fazendo")); if (PED[fazendo]) for (let k = PED[fazendo].a; k <= PED[fazendo].b; k++) paras[k].classList.add("fazendo");
   PED.forEach((p, i) => { if (!SONS[i]) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("falta"); });
   const p = PED[I]; if (p && (querTocar || L.pos.i || I)) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("agora");
   if (rola && p && I) paras[p.a].scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
   tempo(); botoes();
 }
-function tempo() { if (!PED.length) return; const t = antes(I) + (SONS[I] && som.src ? som.currentTime : 0), tot = antes(PED.length); $("#t1").textContent = relogio(t); $("#t2").textContent = (prontos() < PED.length ? "~" : "") + relogio(tot); if (!arrasta) $("#barra").value = tot ? t / tot * 1000 : 0; }
+function tempo() {
+  if (!PED.length) { $("#t1").textContent = $("#t2").textContent = ""; return; }
+  const t = antes(I) + (SONS[I] && som.src ? som.currentTime : 0), tot = antes(PED.length), n = paras.length, ok = new Set(paras.keys()); PED.forEach((p, i) => { if (!SONS[i]) for (let k = p.a; k <= p.b; k++) ok.delete(k); });
+  if (!arrasta) { $("#barra").value = tot ? t / tot * 1000 : 0; $("#t1").textContent = `Parágrafo ${PED[I].a + 1} de ${n}`; }
+  const pc = prontos() / PED.length * 100; $("#trilho i").style.width = pc + "%"; $("#trilho").setAttribute("aria-valuenow", Math.round(pc));
+  $("#t2").textContent = pc === 100 ? "Tudo pronto" : gerando && faltaMin ? `${ok.size} de ${n} · ~${faltaMin} min` : `${ok.size} de ${n}`;
+}
 function botoes() {
-  $("#play").textContent = querTocar ? "❚❚ Pausar" : I || (som.src && som.currentTime) ? "▶ Continuar" : "▶ Ouvir"; $("#play").disabled = !PED.length;
+  $("#play").textContent = querTocar ? "❚❚ Pausar" : I || (som.src && som.currentTime) ? "▶ Continuar" : "▶ Ouvir"; $("#play").disabled = !PED.length; const cheio = prontos() === PED.length, g = $("#btGerar"); g.textContent = gerando ? "Parar" : cheio ? "Voz pronta" : "Gerar voz"; g.classList.toggle("on", !!gerando); g.disabled = cheio && !gerando;
   const v = E.vozes.find(x => x.id === voz()), f = $("#btVoz .foto"); $("#btVoz span").textContent = v ? v.nome : "Escolher voz"; f.style.backgroundImage = v && v.foto ? `url("${v.foto}")` : ""; f.textContent = v && !v.foto ? v.nome[0] : "";
 }
 async function desenharCaps() {
@@ -254,7 +275,11 @@ async function tocarPedaco(i, em = 0) {
   pintar(true);
   if (querTocar) try { await som.play(); } catch (e) { if (e.name === "NotAllowedError") { querTocar = false; botoes(); recado("Está pronto. Toque em Ouvir."); } }
 }
-som.onended = () => { if (I + 1 < PED.length) tocarPedaco(I + 1); else { querTocar = false; I = 0; som.removeAttribute("src"); L.pos = {c: C, i: 0}; salvarLivro(L); pintar(); const p = C + 1 < L.caps.length; recado(p ? "Fim do capítulo." : "Fim do livro.", false, p ? "Próximo capítulo ▶" : "", () => trocarCap(C + 1, true)); } };
+som.onended = () => {
+  if (I + 1 < PED.length) return tocarPedaco(I + 1);
+  if (C + 1 < L.caps.length) return trocarCap(C + 1, true);   // segue lendo, com ou sem capítulo
+  querTocar = false; I = 0; som.removeAttribute("src"); L.pos = {c: C, i: 0, fim: 1}; salvarLivro(L); pintar(); recado("Fim do livro.");
+};
 som.ontimeupdate = tempo;
 async function ouvir() {
   querTocar = true; botoes(); midia(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -265,15 +290,19 @@ function pausar() { querTocar = false; som.pause(); botoes(); }
 function irPara(i, em) { const era = querTocar; tocarPedaco(i, em); if (era && !SONS[i] && !gerando) gerar(); }
 function irTempo(t) { t = Math.max(0, t); let i = 0; while (i + 1 < PED.length && t >= dur(i)) t -= dur(i++); irPara(i, SONS[i] ? Math.min(t, SONS[i].dur - .1) : 0); }
 const pula = s => PED.length && irTempo(antes(I) + (som.src ? som.currentTime : 0) + s);
+function paragrafo(d) {   // um parágrafo para trás ou para a frente
+  if (!PED.length) return; const p = PED[I]; let i = d > 0 ? PED.findIndex(x => x.a > p.b) : PED.findIndex(x => x.b >= p.a);
+  if (d < 0 && i === I && som.currentTime < 2 || d < 0 && i >= I) i = Math.max(0, PED.findIndex(x => x.b >= p.a - 1)); if (i < 0) { if (C + 1 < L.caps.length) trocarCap(C + 1, querTocar); return; } irPara(i);
+}
 function midia() { if (!("mediaSession" in navigator)) return; const m = navigator.mediaSession;
   m.metadata = new MediaMetadata({title: cap().t, artist: nomeVoz(voz()), album: L.titulo, artwork: [{src: "icon-512.png", sizes: "512x512"}]});
-  for (const [a, f] of [["play", ouvir], ["pause", pausar], ["seekbackward", () => pula(-15)], ["seekforward", () => pula(15)]]) try { m.setActionHandler(a, f); } catch (e) {} }
+  for (const [a, f] of [["play", ouvir], ["pause", pausar], ["previoustrack", () => paragrafo(-1)], ["nexttrack", () => paragrafo(1)], ["seekbackward", () => pula(-15)], ["seekforward", () => pula(15)]]) try { m.setActionHandler(a, f); } catch (e) {} }
 
 /* ---------- preparar o capítulo, pedaço por pedaço (o próximo que falta depois de onde você está) ---------- */
 let gerando = null, trava = null;
-function pararGerar() { gerando = null; if (trava) { trava.release().catch(() => {}); trava = null; } }
+function pararGerar() { gerando = null; fazendo = -1; faltaMin = 0; if (L) botoes(); if (trava) { trava.release().catch(() => {}); trava = null; } }
 async function gerar() {
-  if (gerando) return; const eu = gerando = {}, l = L, c = C, ped = PED, vale = () => gerando === eu; let falhas = 0, feito = 0, letras = 0;
+  if (gerando) return; const eu = gerando = {}; botoes(); const l = L, c = C, ped = PED, vale = () => gerando === eu; let falhas = 0, feito = 0, letras = 0;
   try { trava = await navigator.wakeLock.request("screen"); } catch (e) {}
   try {
     recado("Procurando a voz no Kaggle…"); if (!await conectar(vale, recado) || !vale()) return;
@@ -282,21 +311,27 @@ async function gerar() {
     while (vale()) {
       let i = -1; for (let q = I; q < ped.length; q++) if (!SONS[q]) { i = q; break; } if (i < 0) i = ped.findIndex((_, q) => !SONS[q]); if (i < 0) break;
       const falta = ped.reduce((s, p, q) => s + (SONS[q] ? 0 : p.t.length), 0);
-      recado(`Preparando ${prontos() + 1} de ${ped.length}` + (feito > 2 ? ` · falta ~${Math.max(1, Math.round(falta * letras / 60))} min` : ""), false, "Parar", () => { pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); });
+      faltaMin = feito > 2 ? Math.max(1, Math.round(falta * letras / 60)) : 0; fazendo = i; recado(""); pintar();
       try {
         if (k++ % 5 === 0) await usarVoz(v); if (!vale()) break;
         const t0 = performance.now(), r = await api("/falar", {texto: ped[i].t}, true), s = await emMp3(await TamakiPolir(await r.blob()), ped[i].s); s.t = ped[i].t;
         await bd("sons", "readwrite", o => o.put(s, chave(l, c, v, i)));
         const lt = (performance.now() - t0) / 1000 / ped[i].t.length; letras = feito ? letras * .8 + lt * .2 : lt; feito++; falhas = 0;
         if (!vale() || l !== L || c !== C || v !== l.voz) break;
-        SONS[i] = s; if (i === I && !som.src) tocarPedaco(i); else pintar();
+        SONS[i] = s; fazendo = -1; if (i === I && !som.src) tocarPedaco(i); else pintar();
         if (feito % 5 === 0) desenharCaps();
       } catch (e) {
         if (!vale()) break; if (e.ajuda || /espaço/.test(e.message) || ++falhas >= 3) throw e;
         recado(e.message + " Tentando de novo…"); await espera(3000 * falhas); if (!await conectar(vale, recado)) break; k = 0;
       }
     }
-    if (vale()) { recado(resumo()); desenharCaps(); }
+    if (vale()) { fazendo = -1; faltaMin = 0; recado(resumo()); pintar(); desenharCaps(); }
+    // esta parte acabou: adianta o começo da próxima, para a leitura não parar na virada
+    const prox = vale() && l.caps[c + 1] && prontos() === ped.length ? Livro.pedacos(l.caps[c + 1]).slice(0, 8) : [];
+    for (let i = 0; i < prox.length && vale() && querTocar; i++) {
+      const ja = await bd("sons", "readonly", o => o.get(chave(l, c + 1, v, i))); if (ja && ja.t === prox[i].t) continue;
+      try { await usarVoz(v); const s = await emMp3(await TamakiPolir(await (await api("/falar", {texto: prox[i].t}, true)).blob()), prox[i].s); s.t = prox[i].t; await bd("sons", "readwrite", o => o.put(s, chave(l, c + 1, v, i))); } catch (e) { break; }
+    }
   } catch (e) { if (vale()) { if (!SONS[I]) { querTocar = false; botoes(); } mostrarErro(e); } }
   finally {
     if (vale()) pararGerar();
@@ -306,12 +341,13 @@ async function gerar() {
 
 /* ---------- estante ---------- */
 let urls = [];
+function lido(l) { if (l.pos.fim) return 100; const n = l.caps.map(c => c.paras.reduce((s, p) => s + p.x.length, 0)), t = n.reduce((a, b) => a + b, 0) || 1, p = Livro.pedacos(l.caps[l.pos.c]); return Math.floor((n.slice(0, l.pos.c).reduce((a, b) => a + b, 0) + n[l.pos.c] * l.pos.i / Math.max(1, p.length)) / t * 100); }
 async function estante() {
   querTocar = false; pararGerar(); som.pause(); som.removeAttribute("src"); L = null;
   const ls = (await bd("livros", "readonly", s => s.getAll())).sort((a, b) => (b.lido || 0) - (a.lido || 0)); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   $("#vazio").hidden = ls.length > 0; $("#grade").replaceChildren(...ls.map(l => { const u = l.capa && URL.createObjectURL(l.capa); if (u) urls.push(u);
     const k = el("div", {className: "capa", textContent: u ? "" : l.titulo}); if (u) k.style.backgroundImage = `url(${u})`;
-    return el("button", {className: "livro", onclick: () => abrirLivro(l)}, k, el("b", {textContent: l.titulo}), el("small", {textContent: l.autor || ""}), el("small", {textContent: `Capítulo ${l.pos.c + 1} de ${l.caps.length}`})); }));
+    return el("button", {className: "livro", onclick: () => abrirLivro(l)}, k, el("b", {textContent: l.titulo}), el("small", {textContent: l.autor || ""}), el("small", {textContent: lido(l) + "% lido"}), el("div", {className: "trilho"}, Object.assign(el("i"), {style: `width:${lido(l)}%`}))); }));
   tela(false);
 }
 function tela(livro) { $("#estante").hidden = livro; $("#aberto").hidden = $("#tocador").hidden = $("#volta").hidden = $("#btCaps").hidden = $("#btMais").hidden = !livro; $("#kindle").hidden = livro; $("#abrir").hidden = livro || !$("#vazio").hidden; $("#nome").textContent = livro ? L.titulo : "Leitor de Livros"; }
@@ -355,9 +391,21 @@ $("#btMais").onclick = async () => {
   const l = L, vs = await bd("sons", "readonly", s => s.getAll(faixaLivro(l))), mb = vs.reduce((s, x) => s + x.blob.size, 0) / 1e6, pronto = PED.length && prontos() === PED.length;
   const A = d => { const t = Math.max(16, Math.min(32, +ler("leitor-letra", 20) + d)); por("leitor-letra", t); letra(); };
   const baixar = el("button", {className: "linha", textContent: pronto ? "Baixar este capítulo em MP3" : "Baixar em MP3 (espere o capítulo ficar pronto)", disabled: !pronto, onclick: () => { const a = el("a", {href: URL.createObjectURL(new Blob(SONS.map(s => s.blob), {type: "audio/mpeg"})), download: `${l.titulo} - ${String(C + 1).padStart(2, "0")} ${cap().t}`.replace(/[^\p{L}\d ._-]/gu, "").slice(0, 90) + ".mp3"}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); fecha(); }});
-  folha(l.titulo, el("div", {className: "passo"}, el("span", {textContent: "Tamanho da letra"}), el("button", {textContent: "A−", onclick: () => A(-2)}), el("button", {textContent: "A+", onclick: () => A(2)})), baixar,
+  const capa = [el("button", {className: "linha", textContent: l.capa ? "Trocar a capa" : "Colocar uma capa", onclick: () => { fecha(); $("#arqCapa").click(); }})];
+  if (l.capa) capa.push(el("button", {className: "linha", textContent: "Tirar a capa", onclick: async () => { l.capa = null; await salvarLivro(l); fecha(); }}));
+  folha(l.titulo, ...capa, el("div", {className: "passo"}, el("span", {textContent: "Tamanho da letra"}), el("button", {textContent: "A−", onclick: () => A(-2)}), el("button", {textContent: "A+", onclick: () => A(2)})), baixar,
     el("button", {className: "linha", textContent: `Apagar os áudios deste livro (${mb < 10 ? mb.toFixed(1).replace(".", ",") : Math.round(mb)} MB)`, disabled: !vs.length, onclick: () => certeza("Apagar os áudios?", "O livro continua na estante. Para ouvir de novo, a voz precisa preparar tudo outra vez.", async () => { pausar(); pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); abrirCap(C, I); })}),
     el("button", {className: "linha", textContent: "Tirar o livro da estante", onclick: () => certeza("Tirar o livro?", "O livro e os áudios dele saem deste tablet.", async () => { pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); await bd("livros", "readwrite", s => s.delete(l.id)); history.back(); })}), fim());
+};
+// capa escolhida na galeria: corta no formato de livro (2×3) e guarda pequena
+$("#arqCapa").onchange = async e => {
+  const f = e.target.files[0], l = L; e.target.value = ""; if (!f || !l) return;
+  try {
+    const im = await createImageBitmap(f), c = el("canvas", {width: 480, height: 720}), k = Math.max(480 / im.width, 720 / im.height), w = im.width * k, h = im.height * k;
+    c.getContext("2d").drawImage(im, (480 - w) / 2, (720 - h) / 2, w, h); const b = await new Promise(r => c.toBlob(r, "image/jpeg", .86)); if (!b) throw 0;
+    l.capa = b; await salvarLivro(l); const u = URL.createObjectURL(b), v = el("div", {className: "capa"}); v.style.cssText = `background-image:url(${u});width:170px;margin:0 auto`;
+    folha("Capa pronta", v, fim(["Escolher outra", () => $("#arqCapa").click()]));
+  } catch (x) { folha("Não deu para usar essa imagem", el("p", {textContent: "Escolha uma foto ou imagem comum (JPG, PNG ou WebP)."}), fim(["Escolher outra", () => $("#arqCapa").click(), 1])); }
 };
 const certeza = (t, p, fn) => folha(t, el("p", {textContent: p}), fim([t.replace("?", ""), fn, 1]));
 const letra = () => document.documentElement.style.setProperty("--letra", ler("leitor-letra", 20) + "px");
@@ -366,11 +414,13 @@ $("#abrir").onclick = $("#abrir2").onclick = () => $("#arq").click();
 $("#volta").onclick = () => history.back(); addEventListener("popstate", () => { if (L) estante(); });
 $("#btCaps").onclick = e => { e.stopPropagation(); $("#caps").classList.toggle("on"); }; $("#texto").addEventListener("pointerdown", () => $("#caps").classList.remove("on"));
 $("#play").onclick = () => querTocar && !(som.src && som.paused) ? pausar() : ouvir();   // se o Android pausou sozinho, volta a tocar
- $("#menos").onclick = () => pula(-15); $("#mais").onclick = () => pula(15); $("#btVoz").onclick = folhaVoz;
-$("#barra").oninput = () => { arrasta = true; $("#t1").textContent = relogio($("#barra").value / 1000 * antes(PED.length)); }; $("#barra").onchange = () => { arrasta = false; irTempo($("#barra").value / 1000 * antes(PED.length)); };
+ $("#menos").onclick = () => paragrafo(-1); $("#mais").onclick = () => paragrafo(1); $("#btGerar").onclick = () => { if (gerando) { pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); pintar(); } else gerar(); }; $("#btVoz").onclick = folhaVoz;
+$("#barra").oninput = () => { arrasta = true; const alvo = $("#barra").value / 1000 * antes(PED.length); let i = 0; while (i + 1 < PED.length && antes(i + 1) <= alvo) i++; $("#t1").textContent = `Parágrafo ${PED[i].a + 1} de ${paras.length}`; }; $("#barra").onchange = () => { arrasta = false; irTempo($("#barra").value / 1000 * antes(PED.length)); };
 const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => $("#vel").textContent = String(ler("leitor-vel", 1)).replace(".", ",") + "×";
 $("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); };
 document.addEventListener("visibilitychange", async () => { if (!document.hidden && gerando) try { trava = await navigator.wakeLock.request("screen"); } catch (e) {} });
+// altura de verdade da janela (tela dividida e barras do navegador escondiam o tocador)
+const altura = () => document.documentElement.style.setProperty("--alt", Math.round((window.visualViewport || {}).height || innerHeight) + "px"); altura(); addEventListener("resize", altura); if (window.visualViewport) visualViewport.addEventListener("resize", altura);
 letra(); verVel(); if (history.state === "livro") history.replaceState(null, "");
 // procura a voz ao abrir e, enquanto não achar, de tempo em tempo (só com o app na tela)
 async function vigiar() { if (!document.hidden && !gerando && codigo() && !$("#lig").classList.contains("quase")) try { await conectar(() => !gerando && !document.hidden); } catch (e) {} setTimeout(vigiar, $("#lig").classList.contains("on") ? 120000 : 30000); }
