@@ -41,6 +41,7 @@
       l.t += it.str; const k = it.str.trim().length; if (k > l.n) { l.n = k; l.s = s; } if (k) l.x2 = x + it.width;
       if (it.hasEOL) l = null;
     }
+    ls.forEach(q => { const w = q.t.trim().split(/\s+/); if (w.length > 4 && w.filter(x => [...x].length === 1).length > w.length * .7) q.t = q.t.trim().split(/\s{2,}/).map(x => x.replace(/\s/g, "")).join(" "); });   // título com letras espaçadas: H Á  A L G O
     ls.forEach(q => q.t = q.t.replace(/\u00ad$/, "-").replace(/\s+/g, " ").trim()); return ls.filter(q => q.t);
   }
   async function lerPdf(buf, nome, diz) {

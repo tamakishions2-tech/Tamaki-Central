@@ -121,7 +121,16 @@
     if (tem("xl/workbook.xml") || tem("ppt/presentation.xml")) throw new Error(`“${n}” é uma planilha ou apresentação, não um livro.`);
     throw new Error(`Não achei um livro dentro de “${n}”. Lá tem: ${z.nomes.slice(0, 3).join(", ") || "nada"}.`);
   }
+  /* livro mandado por outro Leitor (.zip sem compressão, na ordem: dados, capa, áudios). Lê aos pedaços, para caber na memória. */
+  async function lerPacote(f) {
+    const cab = async o => { const d = new DataView(await f.slice(o, o + 30).arrayBuffer()); if (d.byteLength < 30 || d.getUint32(0, true) !== 0x04034b50) throw new Error("O arquivo do livro veio incompleto. Peça para mandarem de novo."); const a = o + 30 + d.getUint16(26, true) + d.getUint16(28, true); return [a, a + d.getUint32(18, true)]; };
+    let [a, b] = await cab(0); const j = JSON.parse(await f.slice(a, b).text()); let capa = null; const sons = [];
+    if (j.capa) { [a, b] = await cab(b); capa = new Blob([await f.slice(a, b).arrayBuffer()], {type: j.capa[0]}); }
+    for (const [c, i, dur] of j.sons) { [a, b] = await cab(b); if (b > f.size) throw new Error("O arquivo do livro veio incompleto. Peça para mandarem de novo."); sons.push([c, i, dur, f.slice(a, b)]); }
+    return {titulo: j.titulo, autor: j.autor, capa, caps: j.caps, pacote: {voz: j.voz, nomeVoz: j.nomeVoz, sons}};
+  }
   async function ler(arquivo, diz = () => {}) {
+    if (/^PK\x03\x04[\s\S]{26}leitor-livro\.json/.test(new TextDecoder("latin1").decode(await arquivo.slice(0, 60).arrayBuffer()))) return lerPacote(arquivo);
     const buf = await arquivo.arrayBuffer(), u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), n = arquivo.name || "livro";
     if (u[0] === 0x50 && u[1] === 0x4b) return lerZip(buf, n, diz);
     if (u[0] === 0xd0 && u[1] === 0xcf) return G.Livro._.lerDoc(buf, n);
@@ -149,7 +158,7 @@
   const fem = p => /(?:a|as)$/i.test(p || "") && !/^(?:dias?|mapas?|planetas?|cometas?|\p{L}*[eo]mas?|a|as|da|das|na|nas|para|cada|era)$/iu.test(p);
   function falado(t) {
     if (t.length > 1 && t === t.toUpperCase() && !new RegExp("^" + ROM + "\\.?$").test(t)) t = t[0] + t.slice(1).toLowerCase().replace(/\b(cap[íi]tulo|parte|livro)\s+([ivxlc]+)\b/g, (m, a, r) => a + " " + r.toUpperCase());
-    t = t.replace(/https?:\/\/\S+/g, "").replace(/[“”„"«»*_]/g, "").replace(/[‘’]/g, "'").replace(/\[\d+\]/g, "").replace(/\.\.\.+/g, "…");
+    t = t.replace(/(?:https?:\/\/|www\.)\S+/gi, "").replace(/[“”„"«»*_]/g, "").replace(/[‘’]/g, "'").replace(/\[\d+\]/g, "").replace(/\.\.\.+/g, "…");
     t = t.replace(/^\s*[-–—]\s*/, "").replace(/\s*[—–·•]\s*|\s+-\s+/g, ", ").replace(/\s*[(\[{]\s*/g, ", ").replace(/\s*[)\]}]\s*/g, ", ");
     t = t.replace(/\bSr\.\s/g, "senhor ").replace(/\bSra\.\s/g, "senhora ").replace(/\bSrta\.\s/g, "senhorita ").replace(/\bDr\.\s/g, "doutor ").replace(/\bDra\.\s/g, "doutora ").replace(/\bSt[oa]\.\s/g, m => m[2] === "a" ? "Santa " : "Santo ")
       .replace(/\bV\.\s?Ex\.?[ªa]?\.?/g, "vossa excelência").replace(/\bD\.\s+(\p{Lu}[\p{L}]*)/gu, (m, n) => (/a$/i.test(n) ? "dona " : "dom ") + n)

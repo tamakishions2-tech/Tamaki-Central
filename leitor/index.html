@@ -11,7 +11,7 @@
 :root{color-scheme:dark;--verde:#7fd69a;--fundo:#131b26;--mesa:#1b2634;--mesa2:#26344a;--linha:#33445c;--txt:#e6e9ee;--fraco:#9fb0c6;--ouro:#eab84f;--tinta:#1a1405;--ruim:#ff9d8a;--letra:20px}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation}
 body{background:var(--fundo);color:var(--txt);font:400 16px/1.5 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;position:fixed;inset:0 0 auto;height:var(--alt,100dvh);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--mesa2);border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer}
@@ -123,13 +123,13 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
     <button id="btGerar">Gerar voz</button>
   </div>
   <div class="faixa"><b>Leitura</b><input type="range" id="barra" min="0" max="1000" value="0" aria-label="Progresso da leitura"><span id="t1"></span></div>
-  <div class="faixa"><b>Voz gerada</b><div class="trilho" id="trilho" role="progressbar" aria-label="Voz gerada" aria-valuemin="0" aria-valuemax="100"><i></i></div><span id="t2"></span></div>
+  <div class="faixa" id="linhaVoz"><b>Voz gerada</b><div class="trilho" id="trilho" role="progressbar" aria-label="Voz gerada" aria-valuemin="0" aria-valuemax="100"><i></i></div><span id="t2"></span></div>
 </footer>
 <dialog id="folha"></dialog>
 <input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.odt,.txt,.zip,application/zip,application/vnd.oasis.opendocument.text,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
 <input type="file" id="arqCapa" accept="image/*" hidden>
 <audio id="som" preload="auto"></audio>
-<script src="livro.js?v=4"></script><script src="documentos.js?v=4"></script><script src="polir.js?v=4"></script><script src="lame.js?v=4"></script>
+<script src="livro.js?v=5"></script><script src="documentos.js?v=5"></script><script src="polir.js?v=5"></script><script src="lame.js?v=5"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), som = $("#som");
@@ -208,7 +208,10 @@ async function emMp3(blob, silencio) {
 
 /* ---------- o livro aberto ---------- */
 let L = null, C = 0, PED = [], SONS = [], paras = [], I = 0, vaga = 0, querTocar = false;
-const cap = () => L.caps[C], voz = () => L.voz || "", nomeVoz = id => (E.vozes.find(v => v.id === id) || {}).nome || "";
+const pedDe = c => c.ped || (c.ped = Livro.pedacos(c));   // guarda os pedaços: se o corte de frases mudar numa versão nova, os áudios prontos continuam valendo
+const cap = () => L.caps[C], voz = () => L.voz || "", nomeVoz = id => id === "tablet" ? "Voz do tablet" : (E.vozes.find(v => v.id === id) || {}).nome || (L && L.nomeVoz) || "";
+// sem código de ligação (ou escolhendo a voz do tablet), o que não tem áudio pronto é lido pela voz do Android
+const tablet = () => voz() === "tablet" || !codigo();
 const medio = () => { const p = PED.filter((_, i) => SONS[i]), n = p.reduce((s, x) => s + x.t.length, 0); return n ? SONS.reduce((s, x) => s + (x ? x.dur : 0), 0) / n : .068; };   // segundos por letra
 const dur = i => SONS[i] ? SONS[i].dur : PED[i].t.length * medio();
 const antes = i => { let s = 0; for (let k = 0; k < i; k++) s += dur(k); return s; };
@@ -223,7 +226,7 @@ function mostrarErro(e) {
   recado(e.message, true, a === "codigo" ? "Pôr o código" : MOTIVO[a] ? "O que fazer" : a === "voz" ? "Escolher voz" : "Tentar de novo", a === "codigo" ? folhaCodigo : MOTIVO[a] ? () => folhaLigar(e) : a === "voz" ? folhaVoz : () => ouvir());
 }
 async function abrirCap(c, i = 0) {
-  som.pause(); som.removeAttribute("src"); C = c; PED = Livro.pedacos(cap()); SONS = []; I = Math.min(i, Math.max(0, PED.length - 1));
+  calar(); som.pause(); som.removeAttribute("src"); C = c; PED = pedDe(cap()); SONS = []; I = Math.min(i, Math.max(0, PED.length - 1));
   L.pos = {c, i: I}; salvarLivro(L); $("#caps").classList.remove("on");
   paras = cap().paras.map((p, k) => { const e = el(p.h ? "h2" : "p", {textContent: p.x}); e.onclick = () => { const q = PED.findIndex(x => x.a <= k && x.b >= k); if (q >= 0 && !getSelection().toString()) { querTocar = true; tocarPedaco(q); ouvir(); } }; return e; });
   $("#texto").replaceChildren(...paras); $("#texto").scrollTop = 0;
@@ -236,11 +239,11 @@ async function carregarSons() {
   SONS = []; ks.forEach((k, i) => { if (k[3] < PED.length && PED[k[3]].t === vs[i].t) SONS[k[3]] = vs[i]; });
 }
 const prontos = () => PED.reduce((n, _, i) => n + !!SONS[i], 0);
-function resumo() { return !PED.length ? "Esta parte não tem texto para ler." : prontos() ? "" : "Toque em Ouvir. Ou toque em um parágrafo para começar por ele."; }
+function resumo() { return !PED.length ? "Esta parte não tem texto para ler." : I || prontos() ? "" : "Toque em Ouvir. Ou toque em um parágrafo para começar por ele."; }
 let fazendo = -1, faltaMin = 0;
 function pintar(rola) {
   paras.forEach(e => e.classList.remove("agora", "falta", "fazendo")); if (PED[fazendo]) for (let k = PED[fazendo].a; k <= PED[fazendo].b; k++) paras[k].classList.add("fazendo");
-  PED.forEach((p, i) => { if (!SONS[i]) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("falta"); });
+  if (!tablet()) PED.forEach((p, i) => { if (!SONS[i]) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("falta"); });
   const p = PED[I]; if (p && (querTocar || L.pos.i || I)) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("agora");
   if (rola && p && I) paras[p.a].scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
   tempo(); botoes();
@@ -254,39 +257,52 @@ function tempo() {
 }
 function botoes() {
   $("#play").textContent = querTocar ? "❚❚ Pausar" : I || (som.src && som.currentTime) ? "▶ Continuar" : "▶ Ouvir"; $("#play").disabled = !PED.length; const cheio = prontos() === PED.length, g = $("#btGerar"); g.textContent = gerando ? "Parar" : cheio ? "Voz pronta" : "Gerar voz"; g.classList.toggle("on", !!gerando); g.disabled = cheio && !gerando;
-  const v = E.vozes.find(x => x.id === voz()), f = $("#btVoz .foto"); $("#btVoz span").textContent = v ? v.nome : "Escolher voz"; f.style.backgroundImage = v && v.foto ? `url("${v.foto}")` : ""; f.textContent = v && !v.foto ? v.nome[0] : "";
+  $("#btGerar").hidden = tablet(); $("#linhaVoz").hidden = tablet() && !prontos(); $("#lig").hidden = !codigo();
+  const nv = nomeVoz(voz() || (tablet() ? "tablet" : "")), v = E.vozes.find(x => x.id === voz()) || (nv && {nome: nv}), f = $("#btVoz .foto"); $("#btVoz span").textContent = v ? v.nome : "Escolher voz"; f.style.backgroundImage = v && v.foto ? `url("${v.foto}")` : ""; f.textContent = v && !v.foto ? v.nome[0] : "";
 }
 async function desenharCaps() {
   const l = L, ks = await bd("sons", "readonly", s => s.getAllKeys(faixaLivro(l))); if (l !== L) return;
   const n = {}; ks.forEach(k => { if (k[2] === voz()) n[k[1]] = (n[k[1]] || 0) + 1; });
-  $("#caps").replaceChildren(...L.caps.map((c, i) => { const t = n[i] ? (c.n || (c.n = Livro.pedacos(c).length)) : 0;
+  $("#caps").replaceChildren(...L.caps.map((c, i) => { const t = n[i] ? (pedDe(c).length) : 0;
     const b = el("button", {className: "cap", onclick: () => trocarCap(i)}, el("span", {textContent: c.t}), el("small", {textContent: !t ? "" : n[i] >= t ? "pronto" : Math.round(n[i] / t * 100) + "%"})); b.setAttribute("aria-current", i === C); return b; }));
   const a = $("#caps [aria-current=true]"); if (a) a.scrollIntoView({block: "nearest"});
 }
-function trocarCap(i, tocar) { querTocar = false; pararGerar(); abrirCap(i).then(() => { if (tocar) ouvir(); }); }
+function trocarCap(i, tocar) { querTocar = false; pararGerar(); abrirCap(i).then(() => { if (tocar) ouvir(); else if (livroTodo) gerar(); }); }
 
 /* ---------- tocar ---------- */
-let urlAtual = null, arrasta = false;
+let urlAtual = null, arrasta = false, fala = null, acesa = null;
+function calar() { fala = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
+function falarTablet(i) {
+  const eu = fala = {}, falhou = () => { if (fala !== eu) return; calar(); querTocar = false; botoes(); recado("Este tablet está sem voz em português. Em Configurações, procure “Conversão de texto em voz” e baixe o português do Brasil.", true, "Tentar de novo", ouvir); };
+  if (!window.speechSynthesis) return falhou();
+  const u = eu.u = new SpeechSynthesisUtterance(PED[i].t), vs = speechSynthesis.getVoices(), pt = v => /^pt[-_]BR/i.test(v.lang); let comecou = false;
+  u.lang = "pt-BR"; const v = vs.find(v => pt(v) && v.default) || vs.find(v => pt(v) && v.localService) || vs.find(pt) || vs.find(v => /^pt/i.test(v.lang)); if (v) u.voice = v; u.rate = +ler("leitor-vel", 1);
+  u.onstart = () => comecou = true; u.onerror = e => { if (!/interrupted|canceled/.test(e.error)) falhou(); };
+  u.onend = () => setTimeout(() => { if (fala === eu && querTocar) proximo(); }, PED[i] ? PED[i].s * 500 : 0);
+  speechSynthesis.speak(u); setTimeout(() => { if (!comecou) falhou(); }, 9000);
+  if (!acesa && navigator.wakeLock) navigator.wakeLock.request("screen").then(t => { acesa = t; t.onrelease = () => acesa = null; }).catch(() => {});
+}
 async function tocarPedaco(i, em = 0) {
-  I = i; L.pos = {c: C, i}; salvarLivro(L);
-  if (!SONS[i]) { som.pause(); som.removeAttribute("src"); pintar(true); return; }   // o gerador chama de novo quando ficar pronto
+  calar(); I = i; L.pos = {c: C, i}; salvarLivro(L);
+  if (!SONS[i]) { som.pause(); som.removeAttribute("src"); pintar(true); if (tablet() && querTocar) falarTablet(i); return; }   // o gerador chama de novo quando ficar pronto
   if (urlAtual) URL.revokeObjectURL(urlAtual); som.src = urlAtual = URL.createObjectURL(SONS[i].blob); som.playbackRate = som.defaultPlaybackRate = +ler("leitor-vel", 1);
   if (em) som.currentTime = em;
   pintar(true);
   if (querTocar) try { await som.play(); } catch (e) { if (e.name === "NotAllowedError") { querTocar = false; botoes(); recado("Está pronto. Toque em Ouvir."); } }
 }
-som.onended = () => {
+function proximo() {
   if (I + 1 < PED.length) return tocarPedaco(I + 1);
   if (C + 1 < L.caps.length) return trocarCap(C + 1, true);   // segue lendo, com ou sem capítulo
   querTocar = false; I = 0; som.removeAttribute("src"); L.pos = {c: C, i: 0, fim: 1}; salvarLivro(L); pintar(); recado("Fim do livro.");
-};
+}
+som.onended = proximo;
 som.ontimeupdate = tempo;
 async function ouvir() {
-  querTocar = true; botoes(); midia(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  querTocar = true; recado(""); botoes(); midia(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   if (SONS[I]) { if (som.src) som.play().catch(() => {}); else tocarPedaco(I); } else tocarPedaco(I);
-  if (!voz() || prontos() < PED.length) gerar();
+  if (!tablet() && (!voz() || prontos() < PED.length || livroTodo)) gerar();
 }
-function pausar() { querTocar = false; som.pause(); botoes(); }
+function pausar() { querTocar = false; calar(); if (acesa) acesa.release().catch(() => {}); som.pause(); botoes(); }
 function irPara(i, em) { const era = querTocar; tocarPedaco(i, em); if (era && !SONS[i] && !gerando) gerar(); }
 function irTempo(t) { t = Math.max(0, t); let i = 0; while (i + 1 < PED.length && t >= dur(i)) t -= dur(i++); irPara(i, SONS[i] ? Math.min(t, SONS[i].dur - .1) : 0); }
 const pula = s => PED.length && irTempo(antes(I) + (som.src ? som.currentTime : 0) + s);
@@ -299,14 +315,14 @@ function midia() { if (!("mediaSession" in navigator)) return; const m = navigat
   for (const [a, f] of [["play", ouvir], ["pause", pausar], ["previoustrack", () => paragrafo(-1)], ["nexttrack", () => paragrafo(1)], ["seekbackward", () => pula(-15)], ["seekforward", () => pula(15)]]) try { m.setActionHandler(a, f); } catch (e) {} }
 
 /* ---------- preparar o capítulo, pedaço por pedaço (o próximo que falta depois de onde você está) ---------- */
-let gerando = null, trava = null;
+let gerando = null, trava = null, livroTodo = false;
 function pararGerar() { gerando = null; fazendo = -1; faltaMin = 0; if (L) botoes(); if (trava) { trava.release().catch(() => {}); trava = null; } }
 async function gerar() {
-  if (gerando) return; const eu = gerando = {}; botoes(); const l = L, c = C, ped = PED, vale = () => gerando === eu; let falhas = 0, feito = 0, letras = 0;
+  if (gerando || tablet()) return; const eu = gerando = {}; botoes(); const l = L, c = C, ped = PED, vale = () => gerando === eu; let falhas = 0, feito = 0, letras = 0;
   try { trava = await navigator.wakeLock.request("screen"); } catch (e) {}
   try {
     recado("Procurando a voz no Kaggle…"); if (!await conectar(vale, recado) || !vale()) return;
-    if (!l.voz) { l.voz = ler("leitor-voz", "") || E.st.base || E.st.ativa; if (!E.vozes.some(v => v.id === l.voz)) l.voz = E.st.ativa; await salvarLivro(l); await carregarSons(); if (querTocar && SONS[I] && !som.src) tocarPedaco(I); pintar(); }
+    if (!l.voz) { l.voz = ler("leitor-voz", "").replace("tablet", "") || E.st.base || E.st.ativa; if (!E.vozes.some(v => v.id === l.voz)) l.voz = E.st.ativa; await salvarLivro(l); await carregarSons(); if (querTocar && SONS[I] && !som.src) tocarPedaco(I); pintar(); }
     const v = l.voz; let k = 0;
     while (vale()) {
       let i = -1; for (let q = I; q < ped.length; q++) if (!SONS[q]) { i = q; break; } if (i < 0) i = ped.findIndex((_, q) => !SONS[q]); if (i < 0) break;
@@ -326,12 +342,19 @@ async function gerar() {
       }
     }
     if (vale()) { fazendo = -1; faltaMin = 0; recado(resumo()); pintar(); desenharCaps(); }
-    // esta parte acabou: adianta o começo da próxima, para a leitura não parar na virada
-    const prox = vale() && l.caps[c + 1] && prontos() === ped.length ? Livro.pedacos(l.caps[c + 1]).slice(0, 8) : [];
-    for (let i = 0; i < prox.length && vale() && querTocar; i++) {
-      const ja = await bd("sons", "readonly", o => o.get(chave(l, c + 1, v, i))); if (ja && ja.t === prox[i].t) continue;
-      try { await usarVoz(v); const s = await emMp3(await TamakiPolir(await (await api("/falar", {texto: prox[i].t}, true)).blob()), prox[i].s); s.t = prox[i].t; await bd("sons", "readwrite", o => o.put(s, chave(l, c + 1, v, i))); } catch (e) { break; }
+    // esta parte acabou: adianta o começo da próxima (ou o livro inteiro, se foi pedido)
+    const partes = !vale() || prontos() < ped.length ? [] : livroTodo ? [...l.caps.keys()].slice(c + 1).concat([...l.caps.keys()].slice(0, c)) : l.caps[c + 1] ? [c + 1] : [];
+    for (const q of partes) {
+      const ps = pedDe(l.caps[q]).slice(0, livroTodo ? undefined : 8), ja = new Map(); (await bd("sons", "readonly", o => o.getAllKeys(faixaCap(l, q, v)))).forEach(x => ja.set(x[3], 1));
+      for (let i = 0, erros = 0; i < ps.length && vale() && (livroTodo || querTocar);) {
+        if (ja.has(i)) { i++; continue; }
+        if (livroTodo) recado(`Gerando o livro inteiro: “${l.caps[q].t.slice(0, 40)}”, ${i + 1} de ${ps.length}. Pode deixar o tablet ligado aqui.`, false, "Parar", () => { livroTodo = false; pararGerar(); recado(resumo()); });
+        try { if (i % 5 === 0) await usarVoz(v); const s = await emMp3(await TamakiPolir(await (await api("/falar", {texto: ps[i].t}, true)).blob()), ps[i].s); s.t = ps[i].t; await bd("sons", "readwrite", o => o.put(s, chave(l, q, v, i))); i++; erros = 0; }
+        catch (e) { if (!livroTodo) break; if (e.ajuda || /espaço/.test(e.message) || ++erros >= 3) throw e; await espera(3000 * erros); if (!await conectar(vale, recado)) break; }
+      }
+      if (vale() && livroTodo) desenharCaps();
     }
+    if (vale() && livroTodo) { livroTodo = false; await salvarLivro(l); recado("O livro inteiro está com a voz pronta.", false, "Mandar para alguém", mandar); }
   } catch (e) { if (vale()) { if (!SONS[I]) { querTocar = false; botoes(); } mostrarErro(e); } }
   finally {
     if (vale()) pararGerar();
@@ -341,9 +364,9 @@ async function gerar() {
 
 /* ---------- estante ---------- */
 let urls = [];
-function lido(l) { if (l.pos.fim) return 100; const n = l.caps.map(c => c.paras.reduce((s, p) => s + p.x.length, 0)), t = n.reduce((a, b) => a + b, 0) || 1, p = Livro.pedacos(l.caps[l.pos.c]); return Math.floor((n.slice(0, l.pos.c).reduce((a, b) => a + b, 0) + n[l.pos.c] * l.pos.i / Math.max(1, p.length)) / t * 100); }
+function lido(l) { if (l.pos.fim) return 100; const n = l.caps.map(c => c.paras.reduce((s, p) => s + p.x.length, 0)), t = n.reduce((a, b) => a + b, 0) || 1, p = pedDe(l.caps[l.pos.c]); return Math.floor((n.slice(0, l.pos.c).reduce((a, b) => a + b, 0) + n[l.pos.c] * l.pos.i / Math.max(1, p.length)) / t * 100); }
 async function estante() {
-  querTocar = false; pararGerar(); som.pause(); som.removeAttribute("src"); L = null;
+  querTocar = livroTodo = false; pararGerar(); calar(); som.pause(); som.removeAttribute("src"); L = null;
   const ls = (await bd("livros", "readonly", s => s.getAll())).sort((a, b) => (b.lido || 0) - (a.lido || 0)); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   $("#vazio").hidden = ls.length > 0; $("#grade").replaceChildren(...ls.map(l => { const u = l.capa && URL.createObjectURL(l.capa); if (u) urls.push(u);
     const k = el("div", {className: "capa", textContent: u ? "" : l.titulo}); if (u) k.style.backgroundImage = `url(${u})`;
@@ -354,8 +377,9 @@ function tela(livro) { $("#estante").hidden = livro; $("#aberto").hidden = $("#t
 async function abrirLivro(l) { L = l; l.lido = Date.now(); tela(true); await abrirCap(l.pos.c, l.pos.i); if (history.state !== "livro") history.pushState("livro", ""); }
 $("#arq").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return; const anda = el("p", {textContent: "Separando os capítulos."}); folha("Abrindo o livro…", anda);
-  try { const b = await Livro.ler(f, t => anda.textContent = t), l = {id: "l" + Date.now().toString(36), ...b, pos: {c: 0, i: 0}, voz: ler("leitor-voz", "")};
-    const p = l.caps.findIndex(c => /^(?:cap[íi]tulo\s|pr[óo]logo|parte\s+(?:1|I|um)\b|(?:1|I)\b)/i.test(c.t.trim())); if (p > 0) l.pos.c = p;   // pula capa e créditos
+  try { const b = await Livro.ler(f, t => anda.textContent = t), l = {id: "l" + Date.now().toString(36), ...b, pos: {c: 0, i: 0}, voz: ler("leitor-voz", "")}, pac = b.pacote; delete l.pacote;
+    if (pac) { l.voz = pac.voz; l.nomeVoz = pac.nomeVoz; for (let i = 0; i < pac.sons.length; i++) { const [c, k, d, bl] = pac.sons[i]; if (i % 40 === 0) anda.textContent = `Guardando a voz: ${Math.round(i / pac.sons.length * 100)}%`; const q = new Blob([await bl.arrayBuffer()], {type: "audio/mpeg"}); await bd("sons", "readwrite", s => s.put({blob: q, dur: d, t: l.caps[c].ped[k].t}, chave(l, c, l.voz, k))); } if (pac.sons.length) l.pos.c = Math.min(...pac.sons.map(x => x[0])); }
+    const p = l.caps.findIndex(c => /^(?:cap[íi]tulo\s|pr[óo]logo|parte\s+(?:1|I|um)\b|(?:1|I)\b)/i.test(c.t.trim())); if (p > 0 && !(pac && pac.sons.length)) l.pos.c = p;   // pula capa e créditos
     await salvarLivro(l); $("#folha").close(); abrirLivro(l);
   } catch (x) { folha("Não deu para abrir", el("p", {textContent: x.message || String(x)}), /kindle|DRM/i.test(x.message) ? fim(["Ver opções", folhaKindle], ["Escolher outro", () => $("#arq").click(), 1]) : fim(["Escolher outro", () => $("#arq").click(), 1])); }
 };
@@ -367,10 +391,10 @@ const fim = (...bs) => el("div", {className: "fim"}, el("button", {className: "l
 $("#folha").onclick = e => { if (e.target === e.currentTarget) fecha(); };
 function folhaCodigo() {
   const i = el("input", {type: "password", value: codigo(), placeholder: "tamaki-…", autocomplete: "off"});
-  folha("Código de ligação", el("p", {textContent: "É o mesmo código da aba Voz da Tamaki Central, em Ligar. Ele fica guardado só neste tablet."}), i, fim(["Salvar", () => { por("tvz_codigo", i.value.trim()); E.url = null; L ? ouvir() : testar(); }, 1]));
+  folha("Código de ligação", el("p", {textContent: "É o mesmo código da aba Voz da Tamaki Central, em Ligar. Ele fica guardado só neste tablet."}), i, fim(["Salvar", () => { por("tvz_codigo", i.value.trim()); E.url = null; $("#lig").hidden = !codigo(); if (L && codigo()) { if (voz() === "tablet") L.voz = ""; pintar(); } if (codigo()) L ? ouvir() : testar(); }, 1]));
 }
 function folhaLigar(e) {
-  folha("A voz não respondeu", el("p", {textContent: e.message}), el("ol", {}, ...MOTIVO[e.ajuda].map(t => el("li", {textContent: t}))), el("p", {textContent: "Capítulos que já estão prontos tocam sem o Kaggle."}), fim(["Mudar código", () => folhaCodigo()], ["Tentar de novo", () => L ? ouvir() : testar(), 1]));
+  folha("A voz não respondeu", el("p", {textContent: e.message}), el("ol", {}, ...MOTIVO[e.ajuda].map(t => el("li", {textContent: t}))), el("p", {textContent: "Capítulos que já estão prontos tocam sem o Kaggle."}), fim(["Mudar código", () => folhaCodigo()], ...(L ? [["Usar a voz do tablet", () => trocarVoz("tablet").then(ouvir)]] : []), ["Tentar de novo", () => L ? ouvir() : testar(), 1]));
 }
 function folhaKindle() {
   const passos = (...t) => el("ol", {}, ...t.map(x => el("li", {textContent: x}))), tit = t => el("h3", {textContent: t}), sai = (t, u) => el("p", {}, el("a", {href: u, target: "_blank", rel: "noopener", textContent: t}));
@@ -382,11 +406,13 @@ $("#kindle").onclick = folhaKindle;
 async function testar() { try { await conectar(); } catch (e) { if (e.ajuda === "codigo") folhaCodigo(); else if (MOTIVO[e.ajuda]) folhaLigar(e); else folha("Sem ligação com a voz", el("p", {textContent: e.message}), fim(["Tentar de novo", testar, 1])); } }
 $("#lig").onclick = testar;
 async function folhaVoz() {
-  const lista = el("div"), desenha = () => lista.replaceChildren(...E.vozes.map(v => { const f = el("i", {className: "foto", textContent: v.foto ? "" : v.nome[0]}); if (v.foto) f.style.backgroundImage = `url("${v.foto}")`; const b = el("button", {className: "linha", onclick: () => { fecha(); trocarVoz(v.id); }}, f, v.nome); b.setAttribute("aria-pressed", v.id === voz()); return b; }));
-  const nota = el("p", {textContent: "As vozes são as que você criou na Tamaki Central. Trocar a voz prepara o capítulo de novo com ela."}); desenha(); folha("Escolher a voz", nota, lista, fim());
+  const lista = el("div"), todas = () => [{id: "tablet", nome: "Voz do tablet (não precisa ligar nada)"}, ...(codigo() ? E.vozes : voz() && voz() !== "tablet" ? [{id: voz(), nome: nomeVoz(voz())}] : [])], desenha = () => lista.replaceChildren(...todas().map(v => { const f = el("i", {className: "foto", textContent: v.foto ? "" : v.nome[0]}); if (v.foto) f.style.backgroundImage = `url("${v.foto}")`; const b = el("button", {className: "linha", onclick: () => { fecha(); trocarVoz(v.id); }}, f, v.nome); b.setAttribute("aria-pressed", v.id === (voz() || (tablet() ? "tablet" : ""))); return b; }));
+  const nota = el("p", {textContent: "As vozes são as que você criou na Tamaki Central. Trocar a voz prepara o capítulo de novo com ela."}); desenha();
+  if (!codigo()) { nota.textContent = "A voz do tablet lê qualquer livro, sem ligar nada."; return folha("Escolher a voz", nota, lista, fim(["Usar vozes da Tamaki Central", folhaCodigo])); }
+  folha("Escolher a voz", nota, lista, fim());
   if (!gerando) try { await conectar(); desenha(); } catch (e) { nota.textContent = E.vozes.length ? "A voz está desligada: esta é a lista da última vez." : e.message + " Ligue a voz para ver a lista."; }
 }
-async function trocarVoz(v) { if (v === voz()) return; const era = querTocar; querTocar = false; pararGerar(); L.voz = v; por("leitor-voz", v); await abrirCap(C, I); if (era) ouvir(); }
+async function trocarVoz(v) { if (v === voz()) return; const era = querTocar; querTocar = false; pararGerar(); L.voz = v; if (codigo()) por("leitor-voz", v); await abrirCap(C, I); if (era) ouvir(); }
 $("#btMais").onclick = async () => {
   const l = L, vs = await bd("sons", "readonly", s => s.getAll(faixaLivro(l))), mb = vs.reduce((s, x) => s + x.blob.size, 0) / 1e6, pronto = PED.length && prontos() === PED.length;
   const A = d => { const t = Math.max(16, Math.min(32, +ler("leitor-letra", 20) + d)); por("leitor-letra", t); letra(); };
@@ -394,9 +420,36 @@ $("#btMais").onclick = async () => {
   const capa = [el("button", {className: "linha", textContent: l.capa ? "Trocar a capa" : "Colocar uma capa", onclick: () => { fecha(); $("#arqCapa").click(); }})];
   if (l.capa) capa.push(el("button", {className: "linha", textContent: "Tirar a capa", onclick: async () => { l.capa = null; await salvarLivro(l); fecha(); }}));
   folha(l.titulo, ...capa, el("div", {className: "passo"}, el("span", {textContent: "Tamanho da letra"}), el("button", {textContent: "A−", onclick: () => A(-2)}), el("button", {textContent: "A+", onclick: () => A(2)})), baixar,
+    ...(tablet() ? [] : [el("button", {className: "linha", textContent: "Gerar a voz do livro inteiro", onclick: () => certeza("Gerar o livro inteiro?", "Pode levar horas, e gasta as suas horas de GPU do Kaggle. Deixe o Leitor aberto na tela. Se parar no meio, o que já ficou pronto continua guardado.", () => { livroTodo = true; pararGerar(); gerar(); })})]),
+    ...(vs.length ? [el("button", {className: "linha", textContent: "Mandar para alguém ouvir sem ligar nada", onclick: mandar})] : []),
     el("button", {className: "linha", textContent: `Apagar os áudios deste livro (${mb < 10 ? mb.toFixed(1).replace(".", ",") : Math.round(mb)} MB)`, disabled: !vs.length, onclick: () => certeza("Apagar os áudios?", "O livro continua na estante. Para ouvir de novo, a voz precisa preparar tudo outra vez.", async () => { pausar(); pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); abrirCap(C, I); })}),
     el("button", {className: "linha", textContent: "Tirar o livro da estante", onclick: () => certeza("Tirar o livro?", "O livro e os áudios dele saem deste tablet.", async () => { pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); await bd("livros", "readwrite", s => s.delete(l.id)); history.back(); })}), fim());
 };
+// "Mandar para alguém": um .zip com o texto, a capa e os áudios prontos. Quem abre no Leitor ouve sem código e sem Kaggle.
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; t[i] = c; } return u => { let c = -1; for (let i = 0; i < u.length; i++) c = t[(c ^ u[i]) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; }; })();
+async function fazerZip(itens) {
+  const partes = [], fim = []; let pos = 0;
+  for (const [nome, blob] of itens) {
+    const n = new TextEncoder().encode(nome), u = new Uint8Array(await blob.arrayBuffer()), h = new DataView(new ArrayBuffer(46)), crc = CRC(u);
+    const campos = (o, ini) => { h.setUint32(o, ini, true); let p = o + 4; if (ini === 0x02014b50) { h.setUint16(p, 20, true); p += 2; } h.setUint16(p, 20, true); h.setUint16(p + 2, 0x800, true); h.setUint16(p + 4, 0, true); h.setUint32(p + 6, 0x5c210000, true); h.setUint32(p + 10, crc, true); h.setUint32(p + 14, u.length, true); h.setUint32(p + 18, u.length, true); h.setUint16(p + 22, n.length, true); };
+    campos(0, 0x04034b50); partes.push(h.buffer.slice(0, 30), n, blob); h.setUint32(28, 0); campos(0, 0x02014b50); for (let o = 30; o < 46; o++) h.setUint8(o, 0); h.setUint32(42, pos, true); fim.push(h.buffer.slice(0), n); pos += 30 + n.length + u.length;
+  }
+  const tam = fim.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, itens.length, true); e.setUint16(10, itens.length, true); e.setUint32(12, tam, true); e.setUint32(16, pos, true);
+  return new Blob([...partes, ...fim, e.buffer], {type: "application/zip"});
+}
+async function mandar() {
+  const l = L, v = voz(); folha("Preparando o arquivo…", el("p", {textContent: "Juntando o livro e a voz."}));
+  try {
+    const f = IDBKeyRange.bound([l.id], [l.id, []]), ks = await bd("sons", "readonly", s => s.getAllKeys(f)), vs = await bd("sons", "readonly", s => s.getAll(f)), sons = [], itens = [];
+    ks.forEach((k, i) => { const p = pedDe(l.caps[k[1]])[k[3]]; if (k[2] === v && p && p.t === vs[i].t) { sons.push([k[1], k[3], vs[i].dur, vs[i].blob.size]); itens.push([`sons/${String(k[1] + 1).padStart(3, "0")}-${String(k[3] + 1).padStart(5, "0")}.mp3`, vs[i].blob]); } });
+    const dados = {leitor: 1, titulo: l.titulo, autor: l.autor, caps: l.caps.map(c => ({t: c.t, paras: c.paras, ped: pedDe(c)})), voz: v, nomeVoz: nomeVoz(v), capa: l.capa ? [l.capa.type, l.capa.size] : null, sons};
+    if (l.capa) itens.unshift(["capa", l.capa]);
+    const z = await fazerZip([["leitor-livro.json", new Blob([JSON.stringify(dados)])], ...itens]), total = l.caps.reduce((s, c) => s + pedDe(c).length, 0), nome = `${l.titulo} - com voz`.replace(/[^\p{L}\d ._-]/gu, "").slice(0, 80) + ".zip";
+    const a = el("a", {href: URL.createObjectURL(z), download: nome}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+    folha("Arquivo pronto", el("p", {textContent: `“${nome}” foi para as Transferências (${Math.max(1, Math.round(z.size / 1e6))} MB).`}), el("ol", {}, ...["Mande o arquivo pelo WhatsApp (como Documento) ou pelo Drive.", "No outro tablet, abra este mesmo Leitor e toque em Abrir livro.", "Escolha o arquivo e toque em Ouvir. Não precisa de código nem de Kaggle."].map(t => el("li", {textContent: t}))),
+      ...(sons.length < total ? [el("p", {textContent: `Atenção: só ${Math.floor(sons.length / total * 100)}% do livro está com esta voz. O resto será lido com a voz do tablet da pessoa.`})] : []), fim());
+  } catch (e) { folha("Não deu para montar o arquivo", el("p", {textContent: e.message || String(e)}), fim()); }
+}
 // capa escolhida na galeria: corta no formato de livro (2×3) e guarda pequena
 $("#arqCapa").onchange = async e => {
   const f = e.target.files[0], l = L; e.target.value = ""; if (!f || !l) return;
@@ -414,13 +467,14 @@ $("#abrir").onclick = $("#abrir2").onclick = () => $("#arq").click();
 $("#volta").onclick = () => history.back(); addEventListener("popstate", () => { if (L) estante(); });
 $("#btCaps").onclick = e => { e.stopPropagation(); $("#caps").classList.toggle("on"); }; $("#texto").addEventListener("pointerdown", () => $("#caps").classList.remove("on"));
 $("#play").onclick = () => querTocar && !(som.src && som.paused) ? pausar() : ouvir();   // se o Android pausou sozinho, volta a tocar
- $("#menos").onclick = () => paragrafo(-1); $("#mais").onclick = () => paragrafo(1); $("#btGerar").onclick = () => { if (gerando) { pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); pintar(); } else gerar(); }; $("#btVoz").onclick = folhaVoz;
+ $("#menos").onclick = () => paragrafo(-1); $("#mais").onclick = () => paragrafo(1); $("#btGerar").onclick = () => { if (gerando) { livroTodo = false; pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); pintar(); } else gerar(); }; $("#btVoz").onclick = folhaVoz;
 $("#barra").oninput = () => { arrasta = true; const alvo = $("#barra").value / 1000 * antes(PED.length); let i = 0; while (i + 1 < PED.length && antes(i + 1) <= alvo) i++; $("#t1").textContent = `Parágrafo ${PED[i].a + 1} de ${paras.length}`; }; $("#barra").onchange = () => { arrasta = false; irTempo($("#barra").value / 1000 * antes(PED.length)); };
 const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => $("#vel").textContent = String(ler("leitor-vel", 1)).replace(".", ",") + "×";
-$("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); };
+$("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); if (fala && querTocar) tocarPedaco(I); };
 document.addEventListener("visibilitychange", async () => { if (!document.hidden && gerando) try { trava = await navigator.wakeLock.request("screen"); } catch (e) {} });
 // altura de verdade da janela (tela dividida e barras do navegador escondiam o tocador)
-const altura = () => document.documentElement.style.setProperty("--alt", Math.round((window.visualViewport || {}).height || innerHeight) + "px"); altura(); addEventListener("resize", altura); if (window.visualViewport) visualViewport.addEventListener("resize", altura);
+const altura = () => document.documentElement.style.setProperty("--alt", Math.round(window.visualViewport ? visualViewport.height * visualViewport.scale : innerHeight) + "px"); altura(); addEventListener("resize", altura); if (window.visualViewport) visualViewport.addEventListener("resize", altura);
+$("#lig").hidden = !codigo(); if (window.speechSynthesis) speechSynthesis.getVoices();
 letra(); verVel(); if (history.state === "livro") history.replaceState(null, "");
 // procura a voz ao abrir e, enquanto não achar, de tempo em tempo (só com o app na tela)
 async function vigiar() { if (!document.hidden && !gerando && codigo() && !$("#lig").classList.contains("quase")) try { await conectar(() => !gerando && !document.hidden); } catch (e) {} setTimeout(vigiar, $("#lig").classList.contains("on") ? 120000 : 30000); }
