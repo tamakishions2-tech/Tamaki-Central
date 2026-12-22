@@ -32,7 +32,7 @@ except NameError:
 NOME   = "tamaki"                        # prefixo dos arquivos (tamaki_0000.wav…)
 HORAS  = 2.5                            # o Kaggle corta em 12 h: antes disso salva tudo
 
-import os, sys, re, io, json, time, glob, random, shutil, zipfile, threading, traceback, subprocess, collections, urllib.request, unicodedata
+import os, sys, re, io, json, time, glob, random, shutil, zipfile, threading, traceback, subprocess, collections, urllib.request, unicodedata, urllib.error
 
 INICIO = time.time()
 FIM = INICIO + HORAS * 3600
@@ -1879,7 +1879,7 @@ threading.Thread(target=_srv.run, daemon=True).start()
 log(f"Servidor ligado na porta {PORTA}")
 
 # ---------- 10. link público (Cloudflare) e aviso ao HTML (ntfy) ----------
-T = {"proc": None, "url": None, "falhas": 0}
+T = {"proc": None, "url": None, "falhas": 0, "protocolo": "auto", "metricas": 0, "avisado": False}
 
 def avisar_html(estado="ligado"):
     try:
@@ -1888,38 +1888,74 @@ def avisar_html(estado="ligado"):
     except Exception as e:
         erro("avisar o HTML (ntfy)", e)
 
+def porta_metricas():
+    for p in range(20241, 20300):
+        if porta_livre(p):
+            return p
+    return 20241
+
+def tunel_pronto():
+    """Pergunta ao próprio cloudflared (aqui dentro, sem DNS nem internet) se ele está conectado ao Cloudflare."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{T['metricas']}/ready", timeout=5) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
 def abrir_tunel():
     try:
         cf = "/tmp/cloudflared"
         if not os.path.exists(cf):
             urllib.request.urlretrieve("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64", cf)
             os.chmod(cf, 0o755)
-        if T["proc"] and T["proc"].poll() is None:
-            T["proc"].kill()
-        try:   # túnel de uma execução anterior da célula (o T dela se perdeu) ainda vivo
-            subprocess.run(["pkill", "-9", "-f", "cloudflared tunnel"], capture_output=True, timeout=10)
-        except Exception:
-            pass
         registro = "/tmp/cloudflared.log"
-        T["proc"] = subprocess.Popen([cf, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{PORTA}"],
-                                     stdout=open(registro, "w"), stderr=subprocess.STDOUT)
-        for _ in range(90):
-            time.sleep(1)
-            achado = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open(registro).read())
-            if achado:
-                T["url"], T["falhas"] = achado.group(0), 0
-                log("Link: " + T["url"]); avisar_html(); return
-        raise RuntimeError("o Cloudflare não deu link em 90 s")
+        for protocolo in (T["protocolo"], "http2" if T["protocolo"] == "auto" else "auto"):   # se a rede barrar o QUIC (UDP), vai por HTTP/2
+            if T["proc"] and T["proc"].poll() is None:
+                T["proc"].kill(); T["proc"].wait()
+            try:   # túnel de uma execução anterior da célula (o T dela se perdeu) ainda vivo
+                subprocess.run(["pkill", "-9", "-f", "cloudflared tunnel"], capture_output=True, timeout=10)
+            except Exception:
+                pass
+            T.update(url=None, falhas=0, avisado=False, metricas=porta_metricas())
+            with open(registro, "w") as saida:
+                T["proc"] = subprocess.Popen([cf, "tunnel", "--no-autoupdate", "--protocol", protocolo, "--metrics", f"127.0.0.1:{T['metricas']}",
+                                              "--url", f"http://127.0.0.1:{PORTA}"], stdout=saida, stderr=subprocess.STDOUT)
+            achado = None
+            for _ in range(60):
+                time.sleep(1)
+                if T["proc"].poll() is not None:
+                    break
+                achado = re.search(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com", open(registro).read())
+                if achado and tunel_pronto():   # só avisa o HTML quando o link está mesmo conectado
+                    T["url"], T["protocolo"] = achado.group(0), protocolo
+                    log("Link: " + T["url"]); avisar_html(); return
+            log(f"O link não conectou ({protocolo}), tentando de outro jeito…")
+        if achado and T["proc"].poll() is None:   # não confirmou a conexão, mas tem endereço: avisa mesmo assim, como antes
+            T["url"] = achado.group(0); log("Link (sem confirmação): " + T["url"]); avisar_html(); return
+        raise RuntimeError("o Cloudflare não conectou: " + " | ".join(l.strip() for l in open(registro).read().splitlines() if "ERR" in l)[-400:])
     except Exception as e:
         erro("abrir o link público", e)
 
 def tunel_ok():
+    """O link só é trocado se o cloudflared caiu ou se o Cloudflare diz que o endereço não existe mais.
+    Antes, o Kaggle visitava o próprio link; quando essa visita falhava (DNS, bloqueio de robô), ele derrubava um link bom a cada 90 s."""
     if not T["url"] or not T["proc"] or T["proc"].poll() is not None:
         return False
-    try:
-        urllib.request.urlopen(T["url"] + "/", timeout=20); T["falhas"] = 0
-    except Exception:
-        T["falhas"] += 1
+    ruim = "" if tunel_pronto() else "cloudflared sem conexão"
+    if not ruim:
+        try:
+            urllib.request.urlopen(urllib.request.Request(T["url"] + "/", headers={"User-Agent": "Mozilla/5.0"}), timeout=20).close()
+        except urllib.error.HTTPError as e:
+            if e.code == 530:   # 530 = o Cloudflare não conhece mais este túnel
+                ruim = "link vencido (530)"
+            elif not T["avisado"]:
+                T["avisado"] = True; log(f"O Kaggle não consegue visitar o próprio link (HTTP {e.code}), mas ele está conectado: fica como está.")
+        except Exception as e:
+            if not T["avisado"]:
+                T["avisado"] = True; log(f"O Kaggle não consegue visitar o próprio link ({getattr(e, 'reason', e)}), mas ele está conectado: fica como está.")
+    T["falhas"] = T["falhas"] + 1 if ruim else 0
+    if T["falhas"] >= 3:
+        log("Motivo: " + ruim)
     return T["falhas"] < 3
 
 # ---------- 11. começar e manter vivo ----------
