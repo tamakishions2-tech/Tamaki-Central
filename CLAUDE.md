@@ -195,4 +195,5 @@ Pedido do Tama em 2026-12-09: ele escreve a novel do Kaoro como exercício de es
 Pedido do Tama: ouvir livros um capítulo por vez, com um toque, com as vozes do Estúdio de voz. Uso pessoal. Link próprio: `/Tamaki-Central/leitor/`; não é aba da Central.
 - `livro.js` = abre EPUB/TXT, separa capítulos (sumário → títulos), texto falado (números, romanos, abreviações) e pedaços de até 240 letras. `index.html` = estante, leitura, tocador e gerador. Livros e áudios (MP3) no IndexedDB `leitor-livros`, só no aparelho; nunca pôr livros no repositório.
 - Usa `tvz_codigo`, `/status`, `/vozes`, `/vozes/usar`, `/falar`; troca a voz em uso enquanto prepara e devolve no fim. `leitor/polir.js` é cópia de `voz/polir.js`: ao mudar um, copie no outro.
-- Livro com DRM (Kindle, lojas) não abre: não quebrar a proteção. PDF ainda não entra.
+- `documentos.js` (2026-12-22, pedido do Tama): PDF (pdf.js em `leitor/pdf/`, carregado só quando precisa; tira cabeçalho, número de página e nota de rodapé, junta palavra partida, capítulos pelo sumário do PDF → "Capítulo X" → tamanho da letra), `.docx` (estilos de título) e `.doc` antigo (lido direto no aparelho). PDF feito de fotos ainda não entra (precisaria de OCR).
+- Livro com DRM (Kindle, lojas) não abre: não quebrar a proteção.

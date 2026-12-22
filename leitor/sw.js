@@ -1,5 +1,5 @@
 /* Deixa o app abrir sem internet (os capítulos prontos já ficam no aparelho). Sempre tenta a versão nova primeiro. */
-const CASA = "leitor-livros-1", ARQ = ["./", "index.html", "livro.js", "lame.js", "polir.js", "lexend.woff2", "manifest.json", "icon-192.png"];
+const CASA = "leitor-livros-2", ARQ = ["./", "index.html", "livro.js", "documentos.js", "lame.js", "polir.js", "lexend.woff2", "manifest.json", "icon-192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASA).then(c => c.addAll(ARQ))); });
 self.addEventListener("activate", e => e.waitUntil(clients.claim()));
 self.addEventListener("fetch", e => {

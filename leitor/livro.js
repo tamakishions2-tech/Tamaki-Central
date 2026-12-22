@@ -96,22 +96,24 @@
         return {t: c.t.slice(0, 160), paras: c.paras}; });
   }
 
+  const TIT = /^(?:(?:cap[íi]tulo|parte|livro)\s+(?:[\divxlc]+|[a-zà-ú]+)\b.{0,80}|(?:pr[óo]logo|ep[íi]logo|pref[áa]cio|introdu[çc][ãa]o)\b.{0,60}|[IVXLC]+\.?(?:\s*[-–—:]\s*.{1,80})?)$/i;
   function lerTxt(buf, nome) {
     let t; try { t = new TextDecoder("utf-8", {fatal: true}).decode(buf); } catch (e) { t = new TextDecoder("windows-1252").decode(buf); }
     t = t.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
     const g = t.match(/\*\*\* ?START OF TH[^\n]*\n([\s\S]*?)\*\*\* ?END OF TH/); if (g) t = g[1];   // tira o aviso em inglês do Gutenberg
     const linhas = t.split("\n"), vazias = linhas.filter(l => !l.trim()).length, partes = vazias > linhas.length * .08 ? t.split(/\n\s*\n/) : linhas;
-    const TIT = /^(?:(?:cap[íi]tulo|parte|livro)\s+(?:[\divxlc]+|[a-zà-ú]+)\b.{0,80}|(?:pr[óo]logo|ep[íi]logo|pref[áa]cio|introdu[çc][ãa]o)\b.{0,60}|[IVXLC]+\.?(?:\s*[-–—:]\s*.{1,80})?)$/i;
     const blocos = partes.map(limpa).filter(x => /[\p{L}\d]/u.test(x)).map(x => TIT.test(x) && !/[.!?…,;]$/.test(x.replace(/^[IVXLC]+\.$/, "I")) ? {x, h: 1} : {x});
     if (!blocos.length) throw new Error("O arquivo está vazio.");
     let ini = blocos.map((b, i) => ({t: b.x, i, h: b.h})).filter(b => b.h && !(b.i && blocos[b.i - 1].h));
     if (ini.length < 2) { ini = [{t: "Parte 1", i: 0}]; let n = 0; blocos.forEach((b, i) => { if (n > 15000) { ini.push({t: "Parte " + (ini.length + 1), i}); n = 0; } n += b.x.length; }); }
     return {titulo: nome.replace(/\.txt$/i, "").replace(/[_-]+/g, " ").trim() || "Livro", autor: "", capa: null, caps: cortar(blocos, ini)};
   }
-  async function ler(arquivo) {
+  async function ler(arquivo, diz = () => {}) {
     const buf = await arquivo.arrayBuffer(), u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), n = arquivo.name || "livro";
-    if (u[0] === 0x50 && u[1] === 0x4b) return lerEpub(buf);
-    if (u[0] === 0x25 && u[1] === 0x50) throw new Error("PDF ainda não entra nesta versão. Procure o mesmo livro em EPUB.");
+    if (u[0] === 0x50 && u[1] === 0x4b) return await (await abrirZip(buf)).ler("word/document.xml") ? G.Livro._.lerDocx(buf, n) : lerEpub(buf);
+    if (u[0] === 0xd0 && u[1] === 0xcf) return G.Livro._.lerDoc(buf, n);
+    if (u[0] === 0x7b && u[1] === 0x5c) throw new Error("Este documento é RTF. Abra no Word ou no Google Docs, salve como .docx e tente de novo.");
+    if (u[0] === 0x25 && u[1] === 0x50) return G.Livro._.lerPdf(buf, n, diz);
     if (/\.(mobi|azw3?|kfx)$/i.test(n)) throw new Error("Livro do Kindle não entra aqui. Procure o mesmo livro em EPUB.");
     return lerTxt(buf, n);
   }
@@ -181,5 +183,5 @@
     fecha(.8);
     return r.map(({t, a, b, s}) => { t = t.replace(/[,;:]$/, ","); return {t, a, b, s: t.endsWith(",") ? .12 : s}; });
   }
-  G.Livro = {ler, falado, pedacos, extenso};
+  G.Livro = {ler, falado, pedacos, extenso, _: {limpa, abrirZip, cortar, TIT}};
 })(window);

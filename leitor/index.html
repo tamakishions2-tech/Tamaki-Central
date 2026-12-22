@@ -88,7 +88,7 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
   <section id="estante">
     <div class="vazio" id="vazio" hidden>
       <h2>Escolha um livro e ouça com a sua voz.</h2>
-      <p>Baixe um livro em EPUB (ou TXT) no tablet e toque em Abrir livro. Ele fica guardado só aqui no aparelho.</p>
+      <p>Baixe um livro em EPUB, PDF, Word ou TXT no tablet e toque em Abrir livro. Ele fica guardado só aqui no aparelho.</p>
       <button class="ouro" id="abrir2">Abrir livro</button>
       <p><a href="https://www.gutenberg.org/browse/languages/pt" target="_blank" rel="noopener">Livros grátis em português (Projeto Gutenberg)</a></p>
     </div>
@@ -113,9 +113,9 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
   </div>
 </footer>
 <dialog id="folha"></dialog>
-<input type="file" id="arq" accept=".epub,.txt,application/epub+zip,text/plain" hidden>
+<input type="file" id="arq" accept=".epub,.pdf,.docx,.doc,.txt,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
 <audio id="som" preload="auto"></audio>
-<script src="livro.js"></script><script src="polir.js"></script><script src="lame.js"></script>
+<script src="livro.js"></script><script src="documentos.js"></script><script src="polir.js"></script><script src="lame.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s), som = $("#som");
@@ -317,8 +317,8 @@ async function estante() {
 function tela(livro) { $("#estante").hidden = livro; $("#aberto").hidden = $("#tocador").hidden = $("#volta").hidden = $("#btCaps").hidden = $("#btMais").hidden = !livro; $("#kindle").hidden = livro; $("#abrir").hidden = livro || !$("#vazio").hidden; $("#nome").textContent = livro ? L.titulo : "Leitor de Livros"; }
 async function abrirLivro(l) { L = l; l.lido = Date.now(); tela(true); await abrirCap(l.pos.c, l.pos.i); if (history.state !== "livro") history.pushState("livro", ""); }
 $("#arq").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return; folha("Abrindo o livro…", el("p", {textContent: "Separando os capítulos."}));
-  try { const b = await Livro.ler(f), l = {id: "l" + Date.now().toString(36), ...b, pos: {c: 0, i: 0}, voz: ler("leitor-voz", "")};
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return; const anda = el("p", {textContent: "Separando os capítulos."}); folha("Abrindo o livro…", anda);
+  try { const b = await Livro.ler(f, t => anda.textContent = t), l = {id: "l" + Date.now().toString(36), ...b, pos: {c: 0, i: 0}, voz: ler("leitor-voz", "")};
     const p = l.caps.findIndex(c => /^(?:cap[íi]tulo\s|pr[óo]logo|parte\s+(?:1|I|um)\b|(?:1|I)\b)/i.test(c.t.trim())); if (p > 0) l.pos.c = p;   // pula capa e créditos
     await salvarLivro(l); $("#folha").close(); abrirLivro(l);
   } catch (x) { folha("Não deu para abrir", el("p", {textContent: x.message || String(x)}), /kindle|DRM/i.test(x.message) ? fim(["Ver opções", folhaKindle], ["Escolher outro", () => $("#arq").click(), 1]) : fim(["Escolher outro", () => $("#arq").click(), 1])); }
