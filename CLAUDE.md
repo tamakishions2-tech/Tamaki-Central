@@ -189,3 +189,9 @@ Pedido do Tama em 2026-12-09: ele escreve a novel do Kaoro como exercício de es
 - Na Central, com a aba Escrita aberta, aparece o botão 📌 (canto de baixo à esquerda) que abre um post-it amarelo com o norte (trocar o norte, A−/A+, arrastar pela barrinha, dois toques volta pro canto). Código no index.html (`postitAba`, `abrirPostit`), chamado no `ir()`.
 - Nortes em `projetos/biblioteca-escrita/nortes/` = HTML (só `<h2> <p> <b> <i> <ul> <ol> <li>`) + `{id, titulo, arquivo}` em `nortes/indice.json` (o mais novo por último: o post-it abre nele quando chega um novo).
 - Cada norte também vai como texto pronto na Escrita, na pasta "Novel do Kaoro · Nortes" (`prontos/`, com `id` novo).
+
+## 📚 Leitor de Livros (`leitor/`, app à parte desde 2026-12-22)
+Pedido do Tama: ouvir livros um capítulo por vez, com um toque, com as vozes do Estúdio de voz. Uso pessoal. Link próprio: `/Tamaki-Central/leitor/`; não é aba da Central.
+- `livro.js` = abre EPUB/TXT, separa capítulos (sumário → títulos), texto falado (números, romanos, abreviações) e pedaços de até 240 letras. `index.html` = estante, leitura, tocador e gerador. Livros e áudios (MP3) no IndexedDB `leitor-livros`, só no aparelho; nunca pôr livros no repositório.
+- Usa `tvz_codigo`, `/status`, `/vozes`, `/vozes/usar`, `/falar`; troca a voz em uso enquanto prepara e devolve no fim. `leitor/polir.js` é cópia de `voz/polir.js`: ao mudar um, copie no outro.
+- Livro com DRM (Kindle, lojas) não abre: não quebrar a proteção. PDF ainda não entra.

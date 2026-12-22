@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#131b26">
+<title>Leitor de Livros</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Lexend;src:url(lexend.woff2) format("woff2");font-weight:100 900}
+:root{--fundo:#131b26;--mesa:#1b2634;--mesa2:#26344a;--linha:#33445c;--txt:#e6e9ee;--fraco:#9fb0c6;--ouro:#eab84f;--tinta:#1a1405;--ruim:#ff9d8a;--letra:20px}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--fundo);color:var(--txt);font:400 16px/1.5 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--mesa2);border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+button.ouro{background:var(--ouro);color:var(--tinta);font-weight:600}
+button.liso{background:none;padding:0 12px}
+button:disabled{opacity:.45}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));flex:none}
+header h1{font-size:19px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lig{display:flex;align-items:center;gap:8px;background:none;color:var(--fraco);padding:0 10px;white-space:nowrap}
+.lig i{width:10px;height:10px;border-radius:50%;background:#61738c;flex:none}
+.lig.on i{background:#7fd69a}.lig.quase i{background:var(--ouro)}
+main{flex:1;min-height:0;display:flex}
+/* estante */
+#estante{flex:1;overflow:auto;padding:8px 20px 32px}
+#grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 20px;align-items:start}
+.livro{background:none;padding:0;text-align:left;display:block;min-width:0;border-radius:8px}
+.capa{aspect-ratio:2/3;border-radius:4px 10px 10px 4px;background:var(--mesa2) center/cover;display:flex;align-items:flex-end;padding:14px;font-weight:600;line-height:1.3;overflow:hidden;box-shadow:inset 5px 0 0 #0004}
+.livro b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500;margin-top:10px;line-height:1.35}
+.livro small{color:var(--fraco);font-size:14px;display:block}
+.vazio{max-width:480px;margin:9vh auto 0;display:grid;gap:18px;justify-items:start}
+.vazio h2{font-size:28px;line-height:1.25;font-weight:600}
+.vazio p{color:var(--fraco)}
+a{color:var(--ouro)}
+/* livro aberto */
+#aberto{flex:1;min-width:0;display:flex}
+#caps{width:290px;flex:none;overflow:auto;background:var(--mesa);padding:8px}
+.cap{display:flex;gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 12px;background:none;text-align:left;line-height:1.35;color:var(--fraco)}
+.cap span{flex:1;min-width:0;overflow-wrap:anywhere}.cap small{font-size:13px;color:var(--ouro);white-space:nowrap}
+.cap[aria-current=true]{background:var(--mesa2);color:var(--txt);font-weight:500}
+#texto{flex:1;overflow:auto;padding:20px clamp(20px,5vw,64px) 40vh;font-size:var(--letra);line-height:1.8;letter-spacing:.01em}
+#texto>*{max-width:calc(var(--letra)*34);margin:0 auto .9em;border-radius:8px;transition:color .4s,background .3s}
+#texto h2{font-size:1.25em;line-height:1.4;font-weight:600}
+#texto .falta{color:#8495ab}
+#texto .agora{background:#eab84f24;box-shadow:0 0 0 8px #eab84f24;color:#fff}
+/* tocador */
+#tocador{flex:none;background:var(--mesa);padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px}
+.recado{display:flex;align-items:center;gap:12px;color:var(--fraco);font-size:15px;min-height:28px}
+.recado span{flex:1}.recado.ruim span{color:var(--ruim)}.recado button{min-height:44px;flex:none}
+.faixa{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--fraco);font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;height:36px;accent-color:var(--ouro)}
+.teclas{display:flex;align-items:center;gap:10px}
+.teclas #play{min-width:150px}
+.teclas .voz{display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;min-width:0;max-width:240px}
+.teclas .voz span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teclas .vao{flex:1}
+.foto{width:36px;height:36px;border-radius:50%;background:var(--linha) center/cover;flex:none;display:grid;place-items:center;font-weight:600;font-style:normal}
+dialog{margin:auto;border:0;border-radius:18px;background:var(--mesa);color:var(--txt);width:min(540px,calc(100vw - 32px));max-height:86dvh;padding:22px;overflow:auto}
+dialog::backdrop{background:#070b11b8}
+dialog h2{font-size:21px;font-weight:600;margin-bottom:12px}
+dialog p,dialog ol{color:var(--fraco);margin-bottom:14px}dialog ol{padding-left:22px;display:grid;gap:8px}
+dialog .fim{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--linha);background:var(--fundo);padding:0 14px}
+.linha{display:flex;align-items:center;gap:14px;width:100%;margin-bottom:8px;min-height:60px;text-align:left}
+.linha[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ouro)}
+.passo{display:flex;align-items:center;gap:10px;margin-bottom:10px}.passo span{flex:1}
+@media (max-width:820px){#caps{position:absolute;z-index:3;inset:0 auto 0 0;width:min(360px,86vw);display:none;box-shadow:0 0 0 100vw #070b11b8}#caps.on{display:block}main{position:relative}}
+@media (min-width:821px){#btCaps{display:none}}
+@media (max-width:560px){.teclas #play{min-width:0;flex:1}.teclas .voz span,.lig span{display:none}.teclas .voz{padding:0 6px}.teclas .vao{display:none}.teclas{gap:6px}.teclas .liso{padding:0 8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button class="liso" id="volta" aria-label="Voltar para a estante" hidden>←</button>
+  <h1 id="nome">Leitor de Livros</h1>
+  <button class="liso" id="btCaps" hidden>Capítulos</button>
+  <button class="liso" id="btMais" aria-label="Opções do livro" hidden>⋮</button>
+  <button class="lig" id="lig"><i></i><span>Voz desligada</span></button>
+  <button class="ouro" id="abrir">Abrir livro</button>
+</header>
+<main>
+  <section id="estante">
+    <div class="vazio" id="vazio" hidden>
+      <h2>Escolha um livro e ouça com a sua voz.</h2>
+      <p>Baixe um livro em EPUB (ou TXT) no tablet e toque em Abrir livro. Ele fica guardado só aqui no aparelho.</p>
+      <button class="ouro" id="abrir2">Abrir livro</button>
+      <p><a href="https://www.gutenberg.org/browse/languages/pt" target="_blank" rel="noopener">Livros grátis em português (Projeto Gutenberg)</a></p>
+    </div>
+    <div id="grade"></div>
+  </section>
+  <section id="aberto" hidden>
+    <nav id="caps" aria-label="Capítulos"></nav>
+    <article id="texto" tabindex="0"></article>
+  </section>
+</main>
+<footer id="tocador" hidden>
+  <div class="recado" id="recado" role="status"><span></span><button hidden></button></div>
+  <div class="faixa"><span id="t1">0:00</span><input type="range" id="barra" min="0" max="1000" value="0" aria-label="Posição no capítulo"><span id="t2">0:00</span></div>
+  <div class="teclas">
+    <button class="voz" id="btVoz" aria-label="Escolher a voz"><i class="foto"></i><span>Voz</span></button>
+    <div class="vao"></div>
+    <button class="liso" id="menos" aria-label="Voltar 15 segundos">−15s</button>
+    <button class="ouro" id="play">▶ Ouvir</button>
+    <button class="liso" id="mais" aria-label="Avançar 15 segundos">+15s</button>
+    <div class="vao"></div>
+    <button class="liso" id="vel" aria-label="Velocidade">1×</button>
+  </div>
+</footer>
+<dialog id="folha"></dialog>
+<input type="file" id="arq" accept=".epub,.txt,application/epub+zip,text/plain" hidden>
+<audio id="som" preload="auto"></audio>
+<script src="livro.js"></script><script src="polir.js"></script><script src="lame.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), som = $("#som");
+const el = (t, a = {}, ...f) => { const e = document.createElement(t); for (const k in a) k in e ? e[k] = a[k] : e.setAttribute(k, a[k]); e.append(...f); return e; };
+const ler = (k, p) => { try { const v = localStorage.getItem(k); return v == null ? p : v; } catch (e) { return p; } };
+const por = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const relogio = s => { s = Math.max(0, Math.round(s)); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+
+/* ---------- guardado no aparelho ---------- */
+const banco = new Promise((ok, no) => { const r = indexedDB.open("leitor-livros", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("livros", {keyPath: "id"}); r.result.createObjectStore("sons"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function bd(loja, modo, fn) { const db = await banco; return new Promise((ok, no) => { const t = db.transaction(loja, modo), q = fn(t.objectStore(loja)); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error && t.error.name === "QuotaExceededError" ? new Error("O tablet está sem espaço. Apague áudios de um livro em ⋮.") : t.error); }); }
+const salvarLivro = l => bd("livros", "readwrite", s => s.put(l));
+const chave = (l, c, v, i) => [l.id, c, v, i], faixaCap = (l, c, v) => IDBKeyRange.bound([l.id, c, v], [l.id, c, v, []]), faixaLivro = l => IDBKeyRange.bound([l.id], [l.id, []]);
+
+/* ---------- voz: o mesmo Estúdio de voz da Tamaki Central (mesmo código de ligação) ---------- */
+const E = {url: null, st: null, vozes: [], voltar: null};
+try { E.vozes = JSON.parse(ler("leitor-vozes", "[]")); } catch (e) {}
+class Aviso extends Error { constructor(m, ajuda) { super(m); this.ajuda = ajuda; } }
+const codigo = () => ler("tvz_codigo", "").trim();
+async function pegar(u, o = {}, ms = 9000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { return await fetch(u, {...o, signal: c.signal}); } finally { clearTimeout(t); } }
+async function achar() {
+  if (E.url) { try { if ((await pegar(E.url + "/")).ok) return; } catch (e) {} E.url = null; }
+  if (!codigo()) throw new Aviso("Falta o código de ligação da voz.", "codigo");
+  let t; try { const r = await pegar(`https://ntfy.sh/${encodeURIComponent(codigo())}/json?poll=1&since=12h`, {}, 15000); if (!r.ok) throw 0; t = await r.text(); }
+  catch (e) { throw new Aviso("O tablet não conseguiu procurar a voz. Confira a internet.", "tentar"); }
+  const ms = t.split("\n").map(l => { try { const m = JSON.parse(l); return m.event === "message" ? JSON.parse(m.message) : null; } catch (e) { return null; } }).filter(m => m && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(m.url || ""));
+  const fim = new Set(ms.filter(m => m.estado === "encerrado").map(m => m.url));
+  for (const u of new Set(ms.filter(m => m.estado === "ligado" && !fim.has(m.url)).map(m => m.url).reverse())) { try { if ((await pegar(u + "/")).ok) { E.url = u; return; } } catch (e) {} }
+  throw new Aviso("A voz está desligada no Kaggle.", "ligar");
+}
+async function api(rota, corpo, resp) {
+  let r; try { r = await pegar(E.url + rota, {method: corpo ? "POST" : "GET", headers: {"x-codigo": codigo(), ...(corpo && {"Content-Type": "application/json"})}, body: corpo && JSON.stringify(corpo)}, 200000); }
+  catch (e) { throw new Error("A ligação com o Kaggle caiu."); }
+  if (r.status === 401) throw new Aviso("O código de ligação está errado.", "codigo");
+  if (!r.ok) { let m = "erro " + r.status; try { m = (await r.json()).erro || m; } catch (e) {} throw new Error("O Kaggle respondeu: " + m); }
+  return resp ? r : r.json();
+}
+function luz(c, t) { $("#lig").className = "lig " + c; $("#lig span").textContent = t; }
+async function conectar(vale = () => true, diz = () => {}) {   // acha a voz e espera o motor ficar pronto
+  luz("quase", "Procurando a voz…");
+  try {
+    await achar(); E.st = await api("/status");
+    while (E.st.motor.estado !== "pronto") {
+      if (/erro/i.test(E.st.motor.estado)) throw new Aviso("A voz deu erro ao ligar no Kaggle: " + E.st.motor.msg, "tentar");
+      luz("quase", "Voz aquecendo…"); diz("A voz está aquecendo no Kaggle. Isso leva alguns minutos…");
+      await espera(5000); if (!vale()) return false; await achar(); E.st = await api("/status");
+    }
+    if (E.rev !== E.st.vozes_rev || !E.vozes.length) { E.vozes = (await api("/vozes")).vozes.map(({id, nome, foto}) => ({id, nome, foto})); E.rev = E.st.vozes_rev; por("leitor-vozes", JSON.stringify(E.vozes)); }
+    luz("on", "Voz ligada"); return true;
+  } catch (e) { luz("", "Voz desligada"); throw e; }
+}
+async function usarVoz(v) {
+  const st = await api("/status");
+  if (st.ativa === v) return;
+  if (!st.vozes.some(x => x.id === v)) throw new Aviso("Essa voz não está mais no Kaggle. Escolha outra.", "voz");
+  if (E.voltar == null) E.voltar = st.ativa;
+  await api("/vozes/usar", {id: v});
+}
+
+/* ---------- WAV do Kaggle → MP3 pequeno, com o silêncio no fim ---------- */
+async function emMp3(blob, silencio) {
+  const b = await blob.arrayBuffer(), d = new DataView(b); let p = 12, sr = 24000, ini = 44, tam = b.byteLength - 44;
+  while (p + 8 <= b.byteLength) { const id = d.getUint32(p), n = d.getUint32(p + 4, true); if (id === 0x666d7420) sr = d.getUint32(p + 12, true); if (id === 0x64617461) { ini = p + 8; tam = Math.min(n, b.byteLength - ini); break; } p += 8 + n + (n & 1); }
+  const n = tam >> 1, x = new Int16Array(n + Math.round(sr * silencio)); for (let i = 0; i < n; i++) x[i] = d.getInt16(ini + i * 2, true);
+  const enc = new lamejs.Mp3Encoder(1, sr, 64), s = []; for (let i = 0; i < x.length; i += 1152) { const q = enc.encodeBuffer(x.subarray(i, i + 1152)); if (q.length) s.push(new Uint8Array(q)); if (i % 115200 === 0) await espera(0); }
+  const q = enc.flush(); if (q.length) s.push(new Uint8Array(q));
+  return {blob: new Blob(s, {type: "audio/mpeg"}), dur: x.length / sr};
+}
+
+/* ---------- o livro aberto ---------- */
+let L = null, C = 0, PED = [], SONS = [], paras = [], I = 0, vaga = 0, querTocar = false;
+const cap = () => L.caps[C], voz = () => L.voz || "", nomeVoz = id => (E.vozes.find(v => v.id === id) || {}).nome || "";
+const medio = () => { const p = PED.filter((_, i) => SONS[i]), n = p.reduce((s, x) => s + x.t.length, 0); return n ? SONS.reduce((s, x) => s + (x ? x.dur : 0), 0) / n : .068; };   // segundos por letra
+const dur = i => SONS[i] ? SONS[i].dur : PED[i].t.length * medio();
+const antes = i => { let s = 0; for (let k = 0; k < i; k++) s += dur(k); return s; };
+
+function recado(t, erro, botao, fn) { const r = $("#recado"); r.classList.toggle("ruim", !!erro); r.firstElementChild.textContent = t || ""; const b = r.lastElementChild; b.hidden = !botao; b.textContent = botao || ""; b.onclick = fn || null; }
+function mostrarErro(e) {
+  const a = e.ajuda;
+  recado(e.message, true, a === "codigo" ? "Pôr o código" : a === "ligar" ? "Como ligar" : a === "voz" ? "Escolher voz" : "Tentar de novo", a === "codigo" ? folhaCodigo : a === "ligar" ? folhaLigar : a === "voz" ? folhaVoz : () => ouvir());
+}
+async function abrirCap(c, i = 0) {
+  som.pause(); som.removeAttribute("src"); C = c; PED = Livro.pedacos(cap()); SONS = []; I = Math.min(i, Math.max(0, PED.length - 1));
+  L.pos = {c, i: I}; salvarLivro(L); $("#caps").classList.remove("on");
+  paras = cap().paras.map((p, k) => { const e = el(p.h ? "h2" : "p", {textContent: p.x}); e.onclick = () => { const q = PED.findIndex(x => x.a <= k && x.b >= k); if (q >= 0 && !getSelection().toString()) irPara(q); }; return e; });
+  $("#texto").replaceChildren(...paras); $("#texto").scrollTop = 0;
+  await carregarSons(); desenharCaps(); pintar(true); recado(resumo());
+}
+async function carregarSons() {
+  const l = L, c = C, v = voz(); if (!v) { SONS = []; return; }
+  const [ks, vs] = [await bd("sons", "readonly", s => s.getAllKeys(faixaCap(l, c, v))), await bd("sons", "readonly", s => s.getAll(faixaCap(l, c, v)))];
+  if (l !== L || c !== C || v !== voz()) return;
+  SONS = []; ks.forEach((k, i) => { if (k[3] < PED.length && PED[k[3]].t === vs[i].t) SONS[k[3]] = vs[i]; });
+}
+const prontos = () => PED.reduce((n, _, i) => n + !!SONS[i], 0);
+function resumo() { const n = prontos(); return !PED.length ? "Este capítulo não tem texto para ler." : n === PED.length ? "Capítulo pronto. Dá para ouvir sem internet." : n ? "Uma parte deste capítulo já está pronta." : "Toque em Ouvir para preparar este capítulo."; }
+function pintar(rola) {
+  paras.forEach((e, k) => e.classList.remove("agora", "falta"));
+  PED.forEach((p, i) => { if (!SONS[i]) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("falta"); });
+  const p = PED[I]; if (p && (querTocar || L.pos.i || I)) for (let k = p.a; k <= p.b; k++) paras[k].classList.add("agora");
+  if (rola && p && I) paras[p.a].scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+  tempo(); botoes();
+}
+function tempo() { if (!PED.length) return; const t = antes(I) + (SONS[I] && som.src ? som.currentTime : 0), tot = antes(PED.length); $("#t1").textContent = relogio(t); $("#t2").textContent = (prontos() < PED.length ? "~" : "") + relogio(tot); if (!arrasta) $("#barra").value = tot ? t / tot * 1000 : 0; }
+function botoes() {
+  $("#play").textContent = querTocar ? "❚❚ Pausar" : I || (som.src && som.currentTime) ? "▶ Continuar" : "▶ Ouvir"; $("#play").disabled = !PED.length;
+  const v = E.vozes.find(x => x.id === voz()), f = $("#btVoz .foto"); $("#btVoz span").textContent = v ? v.nome : "Escolher voz"; f.style.backgroundImage = v && v.foto ? `url("${v.foto}")` : ""; f.textContent = v && !v.foto ? v.nome[0] : "";
+}
+async function desenharCaps() {
+  const l = L, ks = await bd("sons", "readonly", s => s.getAllKeys(faixaLivro(l))); if (l !== L) return;
+  const n = {}; ks.forEach(k => { if (k[2] === voz()) n[k[1]] = (n[k[1]] || 0) + 1; });
+  $("#caps").replaceChildren(...L.caps.map((c, i) => { const t = n[i] ? (c.n || (c.n = Livro.pedacos(c).length)) : 0;
+    const b = el("button", {className: "cap", onclick: () => trocarCap(i)}, el("span", {textContent: c.t}), el("small", {textContent: !t ? "" : n[i] >= t ? "pronto" : Math.round(n[i] / t * 100) + "%"})); b.setAttribute("aria-current", i === C); return b; }));
+  const a = $("#caps [aria-current=true]"); if (a) a.scrollIntoView({block: "nearest"});
+}
+function trocarCap(i, tocar) { querTocar = false; pararGerar(); abrirCap(i).then(() => { if (tocar) ouvir(); }); }
+
+/* ---------- tocar ---------- */
+let urlAtual = null, arrasta = false;
+async function tocarPedaco(i, em = 0) {
+  I = i; L.pos = {c: C, i}; salvarLivro(L);
+  if (!SONS[i]) { som.pause(); som.removeAttribute("src"); pintar(true); return; }   // o gerador chama de novo quando ficar pronto
+  if (urlAtual) URL.revokeObjectURL(urlAtual); som.src = urlAtual = URL.createObjectURL(SONS[i].blob); som.playbackRate = som.defaultPlaybackRate = +ler("leitor-vel", 1);
+  if (em) som.currentTime = em;
+  pintar(true);
+  if (querTocar) try { await som.play(); } catch (e) { if (e.name === "NotAllowedError") { querTocar = false; botoes(); recado("Está pronto. Toque em Ouvir."); } }
+}
+som.onended = () => { if (I + 1 < PED.length) tocarPedaco(I + 1); else { querTocar = false; I = 0; som.removeAttribute("src"); L.pos = {c: C, i: 0}; salvarLivro(L); pintar(); const p = C + 1 < L.caps.length; recado(p ? "Fim do capítulo." : "Fim do livro.", false, p ? "Próximo capítulo ▶" : "", () => trocarCap(C + 1, true)); } };
+som.ontimeupdate = tempo;
+async function ouvir() {
+  querTocar = true; botoes(); midia(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if (SONS[I]) { if (som.src) som.play().catch(() => {}); else tocarPedaco(I); } else tocarPedaco(I);
+  if (!voz() || prontos() < PED.length) gerar();
+}
+function pausar() { querTocar = false; som.pause(); botoes(); }
+function irPara(i, em) { const era = querTocar; tocarPedaco(i, em); if (era && !SONS[i] && !gerando) gerar(); }
+function irTempo(t) { t = Math.max(0, t); let i = 0; while (i + 1 < PED.length && t >= dur(i)) t -= dur(i++); irPara(i, SONS[i] ? Math.min(t, SONS[i].dur - .1) : 0); }
+const pula = s => PED.length && irTempo(antes(I) + (som.src ? som.currentTime : 0) + s);
+function midia() { if (!("mediaSession" in navigator)) return; const m = navigator.mediaSession;
+  m.metadata = new MediaMetadata({title: cap().t, artist: nomeVoz(voz()), album: L.titulo, artwork: [{src: "icon-512.png", sizes: "512x512"}]});
+  for (const [a, f] of [["play", ouvir], ["pause", pausar], ["seekbackward", () => pula(-15)], ["seekforward", () => pula(15)]]) try { m.setActionHandler(a, f); } catch (e) {} }
+
+/* ---------- preparar o capítulo, pedaço por pedaço (o próximo que falta depois de onde você está) ---------- */
+let gerando = null, trava = null;
+function pararGerar() { gerando = null; if (trava) { trava.release().catch(() => {}); trava = null; } }
+async function gerar() {
+  if (gerando) return; const eu = gerando = {}, l = L, c = C, ped = PED, vale = () => gerando === eu; let falhas = 0, feito = 0, letras = 0;
+  try { trava = await navigator.wakeLock.request("screen"); } catch (e) {}
+  try {
+    recado("Procurando a voz no Kaggle…"); if (!await conectar(vale, recado) || !vale()) return;
+    if (!l.voz) { l.voz = ler("leitor-voz", "") || E.st.base || E.st.ativa; if (!E.vozes.some(v => v.id === l.voz)) l.voz = E.st.ativa; await salvarLivro(l); await carregarSons(); if (querTocar && SONS[I] && !som.src) tocarPedaco(I); pintar(); }
+    const v = l.voz; let k = 0;
+    while (vale()) {
+      let i = -1; for (let q = I; q < ped.length; q++) if (!SONS[q]) { i = q; break; } if (i < 0) i = ped.findIndex((_, q) => !SONS[q]); if (i < 0) break;
+      const falta = ped.reduce((s, p, q) => s + (SONS[q] ? 0 : p.t.length), 0);
+      recado(`Preparando ${prontos() + 1} de ${ped.length}` + (feito > 2 ? ` · falta ~${Math.max(1, Math.round(falta * letras / 60))} min` : ""), false, "Parar", () => { pararGerar(); if (!SONS[I]) pausar(); recado(resumo()); });
+      try {
+        if (k++ % 5 === 0) await usarVoz(v); if (!vale()) break;
+        const t0 = performance.now(), r = await api("/falar", {texto: ped[i].t}, true), s = await emMp3(await TamakiPolir(await r.blob()), ped[i].s); s.t = ped[i].t;
+        await bd("sons", "readwrite", o => o.put(s, chave(l, c, v, i)));
+        const lt = (performance.now() - t0) / 1000 / ped[i].t.length; letras = feito ? letras * .8 + lt * .2 : lt; feito++; falhas = 0;
+        if (!vale() || l !== L || c !== C || v !== l.voz) break;
+        SONS[i] = s; if (i === I && !som.src) tocarPedaco(i); else pintar();
+        if (feito % 5 === 0) desenharCaps();
+      } catch (e) {
+        if (!vale()) break; if (e.ajuda || /espaço/.test(e.message) || ++falhas >= 3) throw e;
+        recado(e.message + " Tentando de novo…"); await espera(3000 * falhas); if (!await conectar(vale, recado)) break; k = 0;
+      }
+    }
+    if (vale()) { recado(resumo()); desenharCaps(); }
+  } catch (e) { if (vale()) { if (!SONS[I]) { querTocar = false; botoes(); } mostrarErro(e); } }
+  finally {
+    if (vale()) pararGerar();
+    if (!gerando && E.voltar != null && E.url) { const v = E.voltar; E.voltar = null; api("/vozes/usar", {id: v}).catch(() => {}); }   // devolve a voz que estava em uso na Central
+  }
+}
+
+/* ---------- estante ---------- */
+let urls = [];
+async function estante() {
+  querTocar = false; pararGerar(); som.pause(); som.removeAttribute("src"); L = null;
+  const ls = (await bd("livros", "readonly", s => s.getAll())).sort((a, b) => (b.lido || 0) - (a.lido || 0)); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  $("#vazio").hidden = ls.length > 0; $("#grade").replaceChildren(...ls.map(l => { const u = l.capa && URL.createObjectURL(l.capa); if (u) urls.push(u);
+    const k = el("div", {className: "capa", textContent: u ? "" : l.titulo}); if (u) k.style.backgroundImage = `url(${u})`;
+    return el("button", {className: "livro", onclick: () => abrirLivro(l)}, k, el("b", {textContent: l.titulo}), el("small", {textContent: l.autor || ""}), el("small", {textContent: `Capítulo ${l.pos.c + 1} de ${l.caps.length}`})); }));
+  tela(false);
+}
+function tela(livro) { $("#estante").hidden = livro; $("#aberto").hidden = $("#tocador").hidden = $("#volta").hidden = $("#btCaps").hidden = $("#btMais").hidden = !livro; $("#abrir").hidden = livro || !$("#vazio").hidden; $("#nome").textContent = livro ? L.titulo : "Leitor de Livros"; }
+async function abrirLivro(l) { L = l; l.lido = Date.now(); tela(true); await abrirCap(l.pos.c, l.pos.i); if (history.state !== "livro") history.pushState("livro", ""); }
+$("#arq").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return; folha("Abrindo o livro…", el("p", {textContent: "Separando os capítulos."}));
+  try { const b = await Livro.ler(f), l = {id: "l" + Date.now().toString(36), ...b, pos: {c: 0, i: 0}, voz: ler("leitor-voz", "")};
+    const p = l.caps.findIndex(c => /^(?:cap[íi]tulo\s|pr[óo]logo|parte\s+(?:1|I|um)\b|(?:1|I)\b)/i.test(c.t.trim())); if (p > 0) l.pos.c = p;   // pula capa e créditos
+    await salvarLivro(l); $("#folha").close(); abrirLivro(l);
+  } catch (x) { folha("Não deu para abrir", el("p", {textContent: x.message || String(x)}), fim(["Escolher outro", () => $("#arq").click(), 1])); }
+};
+
+/* ---------- janelas ---------- */
+function folha(t, ...f) { const d = $("#folha"); d.replaceChildren(el("h2", {textContent: t}), ...f); if (!d.open) d.showModal(); }
+const fecha = () => $("#folha").close();
+const fim = (...bs) => el("div", {className: "fim"}, el("button", {className: "liso", textContent: "Fechar", onclick: fecha}), ...bs.map(([t, fn, o]) => el("button", {textContent: t, className: o ? "ouro" : "", onclick: () => { fecha(); fn(); }})));
+$("#folha").onclick = e => { if (e.target === e.currentTarget) fecha(); };
+function folhaCodigo() {
+  const i = el("input", {type: "password", value: codigo(), placeholder: "tamaki-…", autocomplete: "off"});
+  folha("Código de ligação", el("p", {textContent: "É o mesmo código da aba Voz da Tamaki Central, em Ligar. Ele fica guardado só neste tablet."}), i, fim(["Salvar", () => { por("tvz_codigo", i.value.trim()); E.url = null; L ? ouvir() : testar(); }, 1]));
+}
+function folhaLigar() {
+  const o = el("ol"); for (const t of ["Abra o notebook do Estúdio de voz no Kaggle.", "No painel lateral, em Session options, ligue a Internet e deixe o Accelerator em GPU T4.", "Rode a célula (ou Save & Run All) e espere aparecer “Pronto!”.", "Volte aqui e toque em Tentar de novo."]) o.append(el("li", {textContent: t}));
+  folha("Ligar a voz", el("p", {textContent: "Quem fala é o Kaggle. Capítulos que já estão prontos tocam sem ele."}), o, fim(["Mudar código", () => folhaCodigo()], ["Tentar de novo", () => L ? ouvir() : testar(), 1]));
+}
+async function testar() { try { await conectar(); } catch (e) { if (e.ajuda === "codigo") folhaCodigo(); else if (e.ajuda === "ligar") folhaLigar(); else folha("Sem ligação com a voz", el("p", {textContent: e.message}), fim(["Tentar de novo", testar, 1])); } }
+$("#lig").onclick = testar;
+async function folhaVoz() {
+  const lista = el("div"), desenha = () => lista.replaceChildren(...E.vozes.map(v => { const f = el("i", {className: "foto", textContent: v.foto ? "" : v.nome[0]}); if (v.foto) f.style.backgroundImage = `url("${v.foto}")`; const b = el("button", {className: "linha", onclick: () => { fecha(); trocarVoz(v.id); }}, f, v.nome); b.setAttribute("aria-pressed", v.id === voz()); return b; }));
+  const nota = el("p", {textContent: "As vozes são as que você criou na Tamaki Central. Trocar a voz prepara o capítulo de novo com ela."}); desenha(); folha("Escolher a voz", nota, lista, fim());
+  if (!gerando) try { await conectar(); desenha(); } catch (e) { nota.textContent = E.vozes.length ? "A voz está desligada: esta é a lista da última vez." : e.message + " Ligue a voz para ver a lista."; }
+}
+async function trocarVoz(v) { if (v === voz()) return; const era = querTocar; querTocar = false; pararGerar(); L.voz = v; por("leitor-voz", v); await abrirCap(C, I); if (era) ouvir(); }
+$("#btMais").onclick = async () => {
+  const l = L, vs = await bd("sons", "readonly", s => s.getAll(faixaLivro(l))), mb = vs.reduce((s, x) => s + x.blob.size, 0) / 1e6, pronto = PED.length && prontos() === PED.length;
+  const A = d => { const t = Math.max(16, Math.min(32, +ler("leitor-letra", 20) + d)); por("leitor-letra", t); letra(); };
+  const baixar = el("button", {className: "linha", textContent: pronto ? "Baixar este capítulo em MP3" : "Baixar em MP3 (espere o capítulo ficar pronto)", disabled: !pronto, onclick: () => { const a = el("a", {href: URL.createObjectURL(new Blob(SONS.map(s => s.blob), {type: "audio/mpeg"})), download: `${l.titulo} - ${String(C + 1).padStart(2, "0")} ${cap().t}`.replace(/[^\p{L}\d ._-]/gu, "").slice(0, 90) + ".mp3"}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); fecha(); }});
+  folha(l.titulo, el("div", {className: "passo"}, el("span", {textContent: "Tamanho da letra"}), el("button", {textContent: "A−", onclick: () => A(-2)}), el("button", {textContent: "A+", onclick: () => A(2)})), baixar,
+    el("button", {className: "linha", textContent: `Apagar os áudios deste livro (${mb < 10 ? mb.toFixed(1).replace(".", ",") : Math.round(mb)} MB)`, disabled: !vs.length, onclick: () => certeza("Apagar os áudios?", "O livro continua na estante. Para ouvir de novo, a voz precisa preparar tudo outra vez.", async () => { pausar(); pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); abrirCap(C, I); })}),
+    el("button", {className: "linha", textContent: "Tirar o livro da estante", onclick: () => certeza("Tirar o livro?", "O livro e os áudios dele saem deste tablet.", async () => { pararGerar(); await bd("sons", "readwrite", s => s.delete(faixaLivro(l))); await bd("livros", "readwrite", s => s.delete(l.id)); history.back(); })}), fim());
+};
+const certeza = (t, p, fn) => folha(t, el("p", {textContent: p}), fim([t.replace("?", ""), fn, 1]));
+const letra = () => document.documentElement.style.setProperty("--letra", ler("leitor-letra", 20) + "px");
+
+$("#abrir").onclick = $("#abrir2").onclick = () => $("#arq").click();
+$("#volta").onclick = () => history.back(); addEventListener("popstate", () => { if (L) estante(); });
+$("#btCaps").onclick = e => { e.stopPropagation(); $("#caps").classList.toggle("on"); }; $("#texto").addEventListener("pointerdown", () => $("#caps").classList.remove("on"));
+$("#play").onclick = () => querTocar && !(som.src && som.paused) ? pausar() : ouvir();   // se o Android pausou sozinho, volta a tocar
+ $("#menos").onclick = () => pula(-15); $("#mais").onclick = () => pula(15); $("#btVoz").onclick = folhaVoz;
+$("#barra").oninput = () => { arrasta = true; $("#t1").textContent = relogio($("#barra").value / 1000 * antes(PED.length)); }; $("#barra").onchange = () => { arrasta = false; irTempo($("#barra").value / 1000 * antes(PED.length)); };
+const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => $("#vel").textContent = String(ler("leitor-vel", 1)).replace(".", ",") + "×";
+$("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); };
+document.addEventListener("visibilitychange", async () => { if (!document.hidden && gerando) try { trava = await navigator.wakeLock.request("screen"); } catch (e) {} });
+letra(); verVel(); if (history.state === "livro") history.replaceState(null, "");
+estante().catch(e => folha("Não deu para abrir a estante", el("p", {textContent: String(e.message || e)})));
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
