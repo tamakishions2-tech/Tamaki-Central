@@ -80,7 +80,7 @@ dialog input{width:100%;height:50px;border-radius:12px;border:1px solid var(--li
   <h1 id="nome">Leitor de Livros</h1>
   <button class="liso" id="btCaps" hidden>Capítulos</button>
   <button class="liso" id="btMais" aria-label="Opções do livro" hidden>⋮</button>
-  <button class="lig" id="lig"><i></i><span>Voz desligada</span></button>
+  <button class="lig" id="lig"><i></i><span>Ver a voz</span></button>
   <button class="liso" id="kindle">Kindle</button>
   <button class="ouro" id="abrir">Abrir livro</button>
 </header>
@@ -144,10 +144,14 @@ async function achar() {
   if (!codigo()) throw new Aviso("Falta o código de ligação da voz.", "codigo");
   let t; try { const r = await pegar(`https://ntfy.sh/${encodeURIComponent(codigo())}/json?poll=1&since=12h`, {}, 15000); if (!r.ok) throw 0; t = await r.text(); }
   catch (e) { throw new Aviso("O tablet não conseguiu procurar a voz. Confira a internet.", "tentar"); }
-  const ms = t.split("\n").map(l => { try { const m = JSON.parse(l); return m.event === "message" ? JSON.parse(m.message) : null; } catch (e) { return null; } }).filter(m => m && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(m.url || ""));
+  const ms = t.split("\n").map(l => { try { const m = JSON.parse(l); return m.event === "message" ? {...JSON.parse(m.message), hora: m.time} : null; } catch (e) { return null; } }).filter(m => m && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(m.url || ""));
   const fim = new Set(ms.filter(m => m.estado === "encerrado").map(m => m.url));
   for (const u of new Set(ms.filter(m => m.estado === "ligado" && !fim.has(m.url)).map(m => m.url).reverse())) { try { if ((await pegar(u + "/")).ok) { E.url = u; return; } } catch (e) {} }
-  throw new Aviso("A voz está desligada no Kaggle.", "ligar");
+  // não achou: diz o motivo exato
+  const h = m => new Date(m.hora * 1000).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}), ult = ms[ms.length - 1], cod = codigo().slice(-4);
+  if (!ms.length) throw new Aviso(`Nenhum aviso do Kaggle com o código que termina em “${cod}”.`, "semaviso");
+  if (fim.has(ult.url)) throw new Aviso(`A sessão da voz no Kaggle terminou às ${h(ult)}.`, "acabou");
+  throw new Aviso(`O Kaggle avisou às ${h(ult)}, mas o link dele não responde.`, "semlink");
 }
 async function api(rota, corpo, resp) {
   let r; try { r = await pegar(E.url + rota, {method: corpo ? "POST" : "GET", headers: {"x-codigo": codigo(), ...(corpo && {"Content-Type": "application/json"})}, body: corpo && JSON.stringify(corpo)}, 200000); }
@@ -196,9 +200,13 @@ const dur = i => SONS[i] ? SONS[i].dur : PED[i].t.length * medio();
 const antes = i => { let s = 0; for (let k = 0; k < i; k++) s += dur(k); return s; };
 
 function recado(t, erro, botao, fn) { const r = $("#recado"); r.classList.toggle("ruim", !!erro); r.firstElementChild.textContent = t || ""; const b = r.lastElementChild; b.hidden = !botao; b.textContent = botao || ""; b.onclick = fn || null; }
+const MOTIVO = {
+  semaviso: ["Confira se o CODIGO escrito na célula do Kaggle é igual ao daqui, letra por letra.", "Se é igual, a célula ainda não chegou na parte do link: espere aparecer “Pronto! Código de ligação” no Kaggle.", "Se no Kaggle aparecer “Não consegui baixar o Estúdio de voz”, a Internet do notebook está desligada."],
+  acabou: ["A voz se desliga sozinha depois de 2 horas e meia, para não gastar sua cota.", "Rode a célula de novo no Kaggle e espere aparecer “Pronto!”."],
+  semlink: ["Se você acabou de ligar, espere 1 minuto: o link demora um pouco para funcionar.", "Se já faz tempo, a sessão do Kaggle caiu. Rode a célula de novo."]};
 function mostrarErro(e) {
   const a = e.ajuda;
-  recado(e.message, true, a === "codigo" ? "Pôr o código" : a === "ligar" ? "Como ligar" : a === "voz" ? "Escolher voz" : "Tentar de novo", a === "codigo" ? folhaCodigo : a === "ligar" ? folhaLigar : a === "voz" ? folhaVoz : () => ouvir());
+  recado(e.message, true, a === "codigo" ? "Pôr o código" : MOTIVO[a] ? "O que fazer" : a === "voz" ? "Escolher voz" : "Tentar de novo", a === "codigo" ? folhaCodigo : MOTIVO[a] ? () => folhaLigar(e) : a === "voz" ? folhaVoz : () => ouvir());
 }
 async function abrirCap(c, i = 0) {
   som.pause(); som.removeAttribute("src"); C = c; PED = Livro.pedacos(cap()); SONS = []; I = Math.min(i, Math.max(0, PED.length - 1));
@@ -325,9 +333,8 @@ function folhaCodigo() {
   const i = el("input", {type: "password", value: codigo(), placeholder: "tamaki-…", autocomplete: "off"});
   folha("Código de ligação", el("p", {textContent: "É o mesmo código da aba Voz da Tamaki Central, em Ligar. Ele fica guardado só neste tablet."}), i, fim(["Salvar", () => { por("tvz_codigo", i.value.trim()); E.url = null; L ? ouvir() : testar(); }, 1]));
 }
-function folhaLigar() {
-  const o = el("ol"); for (const t of ["Abra o notebook do Estúdio de voz no Kaggle.", "No painel lateral, em Session options, ligue a Internet e deixe o Accelerator em GPU T4.", "Rode a célula (ou Save & Run All) e espere aparecer “Pronto!”.", "Volte aqui e toque em Tentar de novo."]) o.append(el("li", {textContent: t}));
-  folha("Ligar a voz", el("p", {textContent: "Quem fala é o Kaggle. Capítulos que já estão prontos tocam sem ele."}), o, fim(["Mudar código", () => folhaCodigo()], ["Tentar de novo", () => L ? ouvir() : testar(), 1]));
+function folhaLigar(e) {
+  folha("A voz não respondeu", el("p", {textContent: e.message}), el("ol", {}, ...MOTIVO[e.ajuda].map(t => el("li", {textContent: t}))), el("p", {textContent: "Capítulos que já estão prontos tocam sem o Kaggle."}), fim(["Mudar código", () => folhaCodigo()], ["Tentar de novo", () => L ? ouvir() : testar(), 1]));
 }
 function folhaKindle() {
   const passos = (...t) => el("ol", {}, ...t.map(x => el("li", {textContent: x}))), tit = t => el("h3", {textContent: t}), sai = (t, u) => el("p", {}, el("a", {href: u, target: "_blank", rel: "noopener", textContent: t}));
@@ -336,7 +343,7 @@ function folhaKindle() {
     tit("Se não deixar: o app Kindle lê, com a voz do tablet"), passos("Abra o livro no app Kindle e toque no meio da página.", "Toque em Aa e depois em Mais.", "Ligue o Leitor Assistivo (Assistive Reader) e toque em ▶."), fim(["Abrir livro", () => $("#arq").click(), 1]));
 }
 $("#kindle").onclick = folhaKindle;
-async function testar() { try { await conectar(); } catch (e) { if (e.ajuda === "codigo") folhaCodigo(); else if (e.ajuda === "ligar") folhaLigar(); else folha("Sem ligação com a voz", el("p", {textContent: e.message}), fim(["Tentar de novo", testar, 1])); } }
+async function testar() { try { await conectar(); } catch (e) { if (e.ajuda === "codigo") folhaCodigo(); else if (MOTIVO[e.ajuda]) folhaLigar(e); else folha("Sem ligação com a voz", el("p", {textContent: e.message}), fim(["Tentar de novo", testar, 1])); } }
 $("#lig").onclick = testar;
 async function folhaVoz() {
   const lista = el("div"), desenha = () => lista.replaceChildren(...E.vozes.map(v => { const f = el("i", {className: "foto", textContent: v.foto ? "" : v.nome[0]}); if (v.foto) f.style.backgroundImage = `url("${v.foto}")`; const b = el("button", {className: "linha", onclick: () => { fecha(); trocarVoz(v.id); }}, f, v.nome); b.setAttribute("aria-pressed", v.id === voz()); return b; }));
@@ -365,6 +372,9 @@ const VELS = [.8, .9, 1, 1.1, 1.25, 1.5], verVel = () => $("#vel").textContent =
 $("#vel").onclick = () => { const v = VELS[(VELS.indexOf(+ler("leitor-vel", 1)) + 1) % VELS.length]; por("leitor-vel", v); som.playbackRate = som.defaultPlaybackRate = v; verVel(); };
 document.addEventListener("visibilitychange", async () => { if (!document.hidden && gerando) try { trava = await navigator.wakeLock.request("screen"); } catch (e) {} });
 letra(); verVel(); if (history.state === "livro") history.replaceState(null, "");
+// procura a voz ao abrir e, enquanto não achar, de tempo em tempo (só com o app na tela)
+async function vigiar() { if (!document.hidden && !gerando && codigo() && !$("#lig").classList.contains("quase")) try { await conectar(() => !gerando && !document.hidden); } catch (e) {} setTimeout(vigiar, $("#lig").classList.contains("on") ? 120000 : 30000); }
+vigiar();
 estante().catch(e => folha("Não deu para abrir a estante", el("p", {textContent: String(e.message || e)})));
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
